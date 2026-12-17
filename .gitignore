@@ -6,3 +6,5 @@ edge/veri/
 edge/*.bak
 edge/*.tmp
 edge/*.bozuk-*
+edge/veri-simulasyon-arsiv-*/
+*.yerel.*

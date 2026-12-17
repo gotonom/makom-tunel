@@ -27,6 +27,7 @@ Kontrol PLC'de kalır. Bu sistem PLC'yi okur, alarmları değerlendirir, reçete
 | Sayfa | Ne yapılır | En az rol (bulutta) |
 |---|---|---|
 | `/tesis` | Genel bakış: bağlantı hattı (PLC → switch → saha bilgisayarı → bulut), her ünite bir kart (sıcaklık, problar, fan, alarm, program adımı), PLC rafı (güç, CPU, I/O kartları; her kanal canlı led/değer, tıklayınca ayrıntı). Kart/kanal sütunu dolunca raf gerçek kart düzenini gösterir | izleyici |
+| `/uretim` | Üretim kayıtları: yeni parti (hammaddeler), dolum/boşaltma, analiz, hasat, gözlem; ünitelerde şu an hangi parti var; parti başına hasat ve verim (kg/ton); zaman çizgisi; iptal; CSV indirme. Tablette de aynı sayfa | izleyici (kayıt: operatör) |
 | `/sinyaller` | Bütün sinyaller canlı, kalite, loop check; tek tek hedef yazma; uzaktan kontrol isteği | izleyici (yazma: operatör) |
 | `/ayarlar` | Ünite seçilir: ölçümler, PLC parametreleri (gözden geçir → yaz → geri oku), program başlat/duraklat/sonraki adım/durdur, son 24 saat grafiği, ünitenin değişiklik kaydı. "Reçeteler" sekmesi: reçete düzenleyici | izleyici (yazma ve program: operatör, reçete kaydı: yönetici) |
 | `/alarmlar` | Etkin alarmlar, onay, rafa kaldırma (nedenli, en çok 24 saat), ünite blokajı (boş bunker), geçmiş, kurallar ve kural düzenleme | izleyici (onay: operatör, kural: yönetici) |
@@ -109,7 +110,8 @@ saha bilgisayarı (servis.js) ──HTTPS, saniyede bir──▶ Railway (server
 
 - Saha bilgisayarı buluta **kendisi bağlanır**; tesiste dışarıya port açılmaz, PLC internete çıkmaz.
 - Buluttan gelen her komut sahada yerel komutla **aynı kapıdan** geçer. Eski komut uygulanmaz (10 s; bağlantı/harita gibi uzun işler 30 s).
-- Bulut sunucusu tesis verisi saklamaz: reçeteler, harita, kurallar ve kayıt saha bilgisayarındadır; yeniden deploy bir şey kaybettirmez.
+- Kontrol verisi (reçeteler, harita, kurallar, alarm durumu) saha bilgisayarındadır; yeniden deploy bir şey kaybettirmez.
+- Bulut veritabanı (`DATABASE_URL`, Supabase/Postgres) varsa AI/ML için kalıcı kayıt orada da tutulur; aşağıdaki "Üretim verisi ve veritabanı" bölümü.
 - Saha bilgisayarı 60 saniye susarsa bulut kendi kritik alarmını üretir.
 
 Saha bilgisayarında `edge/ayarlar.yerel.json` (git'e girmez):
@@ -168,6 +170,26 @@ Arıza paneli prob arızası, sürücü arızası, pano Manuel, acil stop ve hı
 | `tek_register_yazma` | | fc6 | PLC yalnız FC16 kabul ediyorsa `fc16` |
 | `http_port` / `http_adres` | `HTTP_PORT` / `HTTP_ADRES` | 8080 / 127.0.0.1 | `0.0.0.0` yapılırsa ağdaki herkes yerel paneli girişsiz kullanır |
 
+## Üretim verisi ve veritabanı
+
+Amaç: her kompost partisinin girdisi, süreci ve sonucu eşleşmiş olarak saklansın; zamanla verim tahmini ve "ne yapmalı" önerileri bundan öğrenilir.
+
+| Ne | Nereden | Saha bilgisayarında | Bulut veritabanında |
+|---|---|---|---|
+| Parti, dolum/boşaltma, analiz, hasat, gözlem, iptal | `/uretim` formları (saha ya da bulut paneli) | `veri/uretim.jsonl` | `uretim_kayit` |
+| Dakikalık ölçüm özeti (ünite başına ortalama, en düşük–en yüksek) | PLC, saniyede bir örnek | `kayit/olcum-GÜN.jsonl` | `olcum_dakika` |
+| Değişiklikler (yazma, program, reçete, not) ve alarm geliş/gidişleri | servis | `kayit/degisiklikler-AY.jsonl`, `kayit/alarmlar-AY.jsonl` | `olay` |
+
+- Kayıtlar değişmez; yanlış kayıt **iptal** edilip doğrusu girilir. Her kaydın kimliği (UUID) formda üretilir: aynı form iki kez gönderilse ya da iki taraf aynı kaydı alsa da tek kayıt olur.
+- Saha bilgisayarı günlük dosyalarını kaldığı yerden (dosya + bayt) okuyup gönderir; bulut "yazdım" demeden imleç ilerlemez (`veri/aktarim.json`). İnternet günlerce kesilse de dönünce eksiksiz tamamlanır.
+- Buluttan girilen kayıt veritabanına yazılır ve saniyeler içinde sahaya iner; saha internetsizken de bütün geçmişi görür ve kayıt girer.
+- `DATABASE_URL` yoksa her şey sahada birikir; bulut paneli kayıtları sahadan okur ve yeni kaydı sahaya iletir. Veritabanı sonradan eklenince birikmiş her şey gönderilir.
+- Şema `db/sema.sql`, sunucu açılışta kurar. Tablolarda RLS açık, politika yok: Supabase'in herkese açık anahtarlarıyla erişilmez; yalnız sunucu okur ve yazar.
+- Analiz görünümleri: `v_parti`, `v_hareket`, `v_analiz`, `v_hasat`, `v_parti_sonuc` (parti başına odalara giren ton, hasat kg, kg/ton), `v_unite_parti` (ölçümleri partiye bağlamak için ünitede kalış aralıkları).
+- Boyut: 29 ünite için `olcum_dakika` günde ~42.000 satır, ~35–40 MB (yılda ~13 GB). Gerekirse 90 günden eski veri 5 dakikaya indirilir.
+
+Yerel deneme (sahte PLC + yerel Postgres): `createdb makom_test`, sonra `/Volumes/Dev/.claude/launch.json` içindeki `makom-sahte-plc`, `makom-bulut-test` (3100) ve `makom-edge-test` (8080, ayrı test veri klasörü) başlatılır.
+
 ## Kayıtlar
 
 `kayit/degerler-GÜN.jsonl` dakikada bir bütün değerler (~25 MB/gün); ertesi gün sıkıştırılır (~10 kat), `kayit_saklama_gun` (365) gün saklanır. Olay, alarm ve değişiklik günlükleri 3 yıl. Buluta değerler yalnız değiştikçe ve sıkıştırılmış gider (tam liste 5 dakikada bir).
@@ -175,7 +197,8 @@ Arıza paneli prob arızası, sürücü arızası, pano Manuel, acil stop ve hı
 ## Henüz yok
 
 - Tünel ve oda panellerinde fan/damper elle komutu (şimdilik Sinyaller ve Ayarlar sayfasından yazılır); odada inlet/dönüş havası sıcaklığı haritaya eklenirse panelde görünür.
-- Partinin bunkerden tünele, tünelden odaya izlenmesi ve parti raporu (şimdilik programa parti no yazılıyor).
+- Programın parti numarasıyla üretim kayıtlarındaki partinin otomatik eşleşmesi (şimdilik ikisi ayrı girilir).
+- Parti raporu (PDF) ve partileri yan yana karşılaştırma ekranı; verim tahmini modeli (veri birikince).
 - Bulutta iki adımlı doğrulama (MFA) ve saha bilgisayarı başına ayrı anahtar.
 - İnternet yokken telefona alarm (şimdilik bildirim buluttan, `ALARM_WEBHOOK`).
 - Birden çok PLC'de PLC başına adres tabanı (şimdilik ortak).

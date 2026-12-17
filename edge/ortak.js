@@ -2,7 +2,7 @@
 // Aynı sayfalar sahadaki bilgisayarda (servis.js, giriş yok) ve bulutta (server.js, girişli) çalışır.
 'use strict';
 (() => {
-const SAYFALAR = [['/tesis', 'Genel bakış'], ['/bunker.html', 'Bunker'], ['/tunel.html', 'Tünel'], ['/oda.html', 'Odalar'], ['/alarmlar', 'Alarmlar'], ['/ayarlar', 'Ayarlar ve reçeteler'], ['/sinyaller', 'Sinyaller'], ['/baglanti', 'Bağlantı ve harita']];
+const SAYFALAR = [['/tesis', 'Genel bakış'], ['/uretim', 'Üretim'], ['/bunker.html', 'Bunker'], ['/tunel.html', 'Tünel'], ['/oda.html', 'Odalar'], ['/alarmlar', 'Alarmlar'], ['/ayarlar', 'Ayarlar ve reçeteler'], ['/sinyaller', 'Sinyaller'], ['/baglanti', 'Bağlantı ve harita']];
 const ROL = { izleyici: 1, operator: 2, yonetici: 3 };
 const ROL_ADI = { izleyici: 'izleyici', operator: 'operatör', yonetici: 'yönetici' };
 const M = window.M = { durum: null, dinle: {} };
@@ -138,6 +138,7 @@ M.basla = async dinle => {
   es.addEventListener('degisiklik', e => { const o = JSON.parse(e.data); M.durum.degisiklikler.liste.unshift(o); if (M.dinle.degisiklik) M.dinle.degisiklik(M.durum.degisiklikler.liste); });
   es.addEventListener('degisiklikler', e => { M.durum.degisiklikler = JSON.parse(e.data); if (M.dinle.degisiklik) M.dinle.degisiklik(M.durum.degisiklikler.liste); });
   es.addEventListener('oneriler', e => { M.durum.oneriler = JSON.parse(e.data); if (M.dinle.oneriler) M.dinle.oneriler(M.durum.oneriler); });
+  es.addEventListener('uretim', () => { if (M.dinle.uretim) M.dinle.uretim(); });
   es.addEventListener('olay', e => { if (M.dinle.olay) M.dinle.olay(JSON.parse(e.data)); });
   es.onerror = () => { const bg = $('ustBag'); if (bg) bg.textContent = 'sunucuya ulaşılamıyor'; };
 };

@@ -29,7 +29,7 @@
   .mk-bant.sari{background:#fff1dc;color:#7a4a00}
   body.mk-bayat .wrap{opacity:.5;filter:grayscale(1)}`;
   document.head.appendChild(st);
-  const SAY = [['/tesis', 'Genel bakış'], ['/bunker.html', 'Bunker'], ['/tunel.html', 'Tünel'], ['/oda.html', 'Odalar'], ['/alarmlar', 'Alarmlar'], ['/ayarlar', 'Ayarlar ve reçeteler'], ['/sinyaller', 'Sinyaller'], ['/baglanti', 'Bağlantı ve harita']];
+  const SAY = [['/tesis', 'Genel bakış'], ['/uretim', 'Üretim'], ['/bunker.html', 'Bunker'], ['/tunel.html', 'Tünel'], ['/oda.html', 'Odalar'], ['/alarmlar', 'Alarmlar'], ['/ayarlar', 'Ayarlar ve reçeteler'], ['/sinyaller', 'Sinyaller'], ['/baglanti', 'Bağlantı ve harita']];
   let bar;
   window.MakomBar = {
     kur(durum) {

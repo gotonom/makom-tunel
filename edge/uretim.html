@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MAKOM · Üretim</title>
+<link rel="stylesheet" href="/ortak.css">
+<style>
+.hizli{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px;margin-bottom:14px}
+.hizli button{font:inherit;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:14px 16px;cursor:pointer;color:var(--ink);min-height:78px;display:flex;flex-direction:column;gap:4px;box-shadow:var(--golge)}
+.hizli button:hover:not(:disabled){border-color:var(--vurgu);background:var(--uzeri)}
+.hizli button:disabled{opacity:.5;cursor:not-allowed}
+.hizli b{font-size:15px;color:var(--vurgu)}
+.hizli small{color:var(--mut);font-size:12.5px;line-height:1.35}
+.hizli i{font-style:normal;font-size:20px;line-height:1}
+.durumSatir{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 12px;font-size:13px;color:var(--mut)}
+.grupBas{font-size:12px;font-weight:650;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:10px 0 6px}
+.uniteler{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+.un{font:inherit;text-align:left;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--yumusak2);cursor:pointer;color:var(--ink);min-height:62px}
+.un:hover{border-color:var(--vurgu)}
+.un b{display:block;font-size:13.5px}
+.un span{display:block;font-size:12.5px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.un.dolu{background:var(--navy-bg);border-color:transparent}
+.un.dolu span{color:var(--vurgu);font-weight:600}
+.un em{font-style:normal;font-size:11.5px;color:var(--mut)}
+.ara{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tasma{overflow-x:auto}
+tr.tik{cursor:pointer}
+tr.tik:hover td{background:var(--uzeri)}
+.zaman-cizgi{list-style:none;margin:0;padding:0}
+.zaman-cizgi li{display:grid;grid-template-columns:92px 1fr auto;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);align-items:start;font-size:13.5px}
+.zaman-cizgi li small{color:var(--mut);display:block}
+.zaman-cizgi li.iptal{opacity:.55;text-decoration:line-through}
+.kutucuk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.kutucuk div{background:var(--yumusak);border-radius:10px;padding:10px}
+.kutucuk b{display:block;font-size:18px}
+.kutucuk small{color:var(--mut);font-size:12px}
+.cekmece{width:min(560px,100vw)}
+.cekmece .gov{overflow:auto;padding:14px 16px;flex:1}
+/* form */
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.form .tam{grid-column:1/-1}
+.form label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600}
+.form label small{font-weight:400;color:var(--mut)}
+.form input,.form select,.form textarea{font-size:15px;padding:9px 10px;width:100%}
+.form .birimli{display:flex;align-items:center;gap:6px}
+.form .birimli span{color:var(--mut);font-weight:400;white-space:nowrap}
+.secimler{display:flex;flex-wrap:wrap;gap:6px}
+.secimler button{font:inherit;font-size:14px;border:1px solid var(--girdi-cizgi);background:var(--girdi);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer}
+.secimler button.secili{background:var(--vurgu);border-color:var(--vurgu);color:#fff}
+.liste-t{width:100%;border-collapse:collapse}
+.liste-t td{padding:3px 4px 3px 0}
+.liste-t input{font-size:14px}
+.form-hata{color:var(--crit);font-size:13.5px;min-height:1.2em;margin-top:10px}
+.form-ac{color:var(--mut);font-size:13px;margin:-4px 0 14px}
+dialog.formk{max-width:min(720px,96vw)}
+@media (max-width:640px){.form{grid-template-columns:1fr}.kutucuk{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header class="ust"></header>
+<main class="sayfa">
+  <div class="hizli" id="hizli"></div>
+  <div class="durumSatir" id="durumSatir"></div>
+  <div class="kart"><h2>Ünitelerde şu an <small>dolum ve boşaltma kayıtlarından; bir üniteye dokunup o ünite için kayıt girin</small></h2><div id="uniteler"></div></div>
+  <div class="kart"><h2>Partiler <small id="pOzet"></small><span style="flex:1"></span>
+      <span class="ara"><select id="pFiltre" aria-label="Parti filtresi"><option value="aktif">Devam edenler</option><option value="">Hepsi</option></select><input type="search" id="pAra" placeholder="Parti ara" aria-label="Parti ara"><button class="btn ghost kucuk" id="csvBtn">Kayıtları indir (CSV)</button></span></h2>
+    <div class="tasma"><table class="t"><thead><tr><th>Parti</th><th>Başlangıç</th><th>Şu an</th><th class="num">Odalara giren</th><th class="num">Hasat</th><th class="num">Verim</th><th class="num">Analiz</th><th>Son kayıt</th></tr></thead><tbody id="pTb"></tbody></table></div>
+    <p class="ipucu">Verim = odalardan toplanan mantar (kg) ÷ odalara doldurulan kompost (ton). Bunun için odaya dolum kaydında ton, hasat kaydında kg girilmelidir.</p></div>
+  <div class="kart"><h2>Son kayıtlar <small>kim, ne zaman, nereden</small></h2><ul class="zaman-cizgi" id="sonKayit"></ul></div>
+</main>
+<aside class="cekmece" id="cek" aria-hidden="true" hidden><div class="bas"><div style="flex:1"><h3 id="cBas"></h3><small id="cAlt"></small></div><button id="cKapat" aria-label="Kapat">✕</button></div><div class="gov" id="cGov"></div></aside>
+<script src="/ortak.js"></script>
+<script src="/uretim.js"></script>
+<script>
+(() => {
+const $ = M.$, esc = M.esc;
+const SIRA = { B: 1, R: 2, O: 3, S: 4 };
+const UNITE_ADI = u => { const s = M.sinif(u), n = +String(u).replace(/^\D+/, ''); return ({ B: 'Bunker', R: 'Tünel', O: 'Oda', S: 'Soğuk depo' }[s] || u) + (s === 'S' && n === 1 ? '' : ' ' + n); };
+const IKON = { parti: '＋', hareket: '⇅', analiz: '⚗', hasat: '🍄', gozlem: '👁' };
+const TUR_RENK = { parti: 'e-navy', hareket: 'e-mut', analiz: 'e-warn', hasat: 'e-ok', gozlem: 'e-bad', iptal: 'e-mut' };
+let kayitlar = [], O = null, aktarim = {}, uniteListe = [], acikParti = null;
+const tarih = t => new Date(t).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+const tarihSaat = t => new Date(t).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const gunOnce = t => { const g = Math.floor((Date.now() - t) / 86400000); return g < 1 ? 'bugün' : `${g} gün önce`; };
+const sayi = (v, o = 0) => v == null ? '—' : Number(v).toLocaleString('tr-TR', { maximumFractionDigits: o });
+const yetki = () => M.rol('operator');
+
+async function yukleKayit() {
+  const r = await fetch('/api/uretim', { cache: 'no-store' });
+  if (r.status === 401) { location.href = '/giris?sonra=/uretim'; return; }
+  const j = await r.json(); kayitlar = j.kayitlar || []; aktarim = j.aktarim || {};
+  O = U.ozet(kayitlar); ciz();
+}
+let yz; const yenile = () => { clearTimeout(yz); yz = setTimeout(yukleKayit, 250); };
+
+function hizliCiz() {
+  const y = yetki();
+  $('hizli').innerHTML = ['parti', 'hareket', 'analiz', 'hasat', 'gozlem'].map(t => `<button data-tur="${t}"${y ? '' : ' disabled title="Kayıt girmek için operatör yetkisi gerekli"'}><i aria-hidden="true">${IKON[t]}</i><b>${U.TURLER[t].ad}</b><small>${esc(U.TURLER[t].aciklama.split('.')[0])}</small></button>`).join('');
+}
+$('hizli').addEventListener('click', e => { const b = e.target.closest('button[data-tur]'); if (b && !b.disabled) formAc(b.dataset.tur, {}); });
+
+function ciz() {
+  // durum satırı
+  const D = M.durum, bulut = D.bulut === true;
+  const db = bulut ? (aktarim.db ? '<span class="etiket e-ok">bulut veritabanı açık</span>' : '<span class="etiket e-warn">bulut veritabanı yok: kayıtlar sahada</span>')
+    : (aktarim.db ? `<span class="etiket e-ok">buluta aktarılıyor</span>${aktarim.bekleyen ? ` <span class="etiket e-warn">${aktarim.bekleyen} kayıt aktarım bekliyor</span>` : ''}` : `<span class="etiket e-mut">${aktarim.bulut === 'bagli' ? 'bulutta veritabanı yok' : 'bulut bağlantısı yok'}: kayıtlar bu bilgisayarda</span>`);
+  $('durumSatir').innerHTML = `${O.kayitlar.length} geçerli kayıt · ${[...O.partiler.values()].filter(p => p.kayit).length} parti ${db}`;
+  // üniteler
+  const gruplar = {};
+  for (const u of uniteListe) (gruplar[M.sinif(u)] || (gruplar[M.sinif(u)] = [])).push(u);
+  $('uniteler').innerHTML = Object.keys(gruplar).sort((a, b) => (SIRA[a] || 9) - (SIRA[b] || 9)).map(s => `<div class="grupBas">${esc(M.SINIF_ADI[s] || s)}</div><div class="uniteler">${gruplar[s].map(u => {
+    const x = O.uniteler[u];
+    return `<button class="un${x ? ' dolu' : ''}" data-u="${u}"><b>${esc(UNITE_ADI(u))}</b><span>${x ? esc(x.parti) : 'boş'}</span>${x ? `<em>${gunOnce(x.zaman)} doldu</em>` : ''}</button>`;
+  }).join('')}</div>`).join('') || '<p class="yok">Haritada ünite yok.</p>';
+  // partiler
+  const f = $('pFiltre').value, q = $('pAra').value.trim().toLowerCase();
+  const liste = [...O.partiler.values()].filter(p => p.kayit || p.hareketler.length || p.hasatlar.length)
+    .filter(p => !f || p.uniteler.length || !p.hareketler.length || Date.now() - (p.sonHareket ? p.sonHareket.zaman : p.zaman || 0) < 21 * 86400000)
+    .filter(p => !q || p.kod.toLowerCase().includes(q)).sort((a, b) => (b.zaman || 0) - (a.zaman || 0));
+  $('pOzet').textContent = `${liste.length} parti`;
+  $('pTb').innerHTML = liste.map(p => {
+    const son = [...p.hareketler, ...p.analizler, ...p.hasatlar, ...p.gozlemler].sort((a, b) => b.zaman - a.zaman)[0];
+    return `<tr class="tik" data-p="${esc(p.kod)}" tabindex="0"><td class="kod">${esc(p.kod)}${p.kayit ? '' : ' <span class="etiket e-warn" title="Parti kaydı yok ya da iptal edilmiş">kayıtsız</span>'}</td><td>${p.zaman ? tarih(p.zaman) : '—'}</td>
+      <td>${p.uniteler.length ? p.uniteler.map(u => `<span class="etiket e-navy">${esc(u)}</span>`).join(' ') : `<span class="etiket e-mut">${esc(p.durum)}</span>`}</td>
+      <td class="num">${p.odaTon ? sayi(p.odaTon, 1) + ' t' : '—'}</td><td class="num">${p.hasatKg ? sayi(p.hasatKg) + ' kg' : '—'}</td>
+      <td class="num">${p.verim != null ? `<b>${sayi(p.verim, 0)}</b> kg/t` : '—'}</td><td class="num">${p.analizler.length || '—'}</td><td>${son ? esc(U.metin(son)).slice(0, 60) : '—'}</td></tr>`;
+  }).join('') || `<tr><td colspan="8" class="yok">${kayitlar.length ? 'Filtreye uyan parti yok.' : 'Henüz parti yok. "Yeni parti" ile başlayın.'}</td></tr>`;
+  // son kayıtlar
+  const son = [...kayitlar].sort((a, b) => (b.olusturma || 0) - (a.olusturma || 0)).slice(0, 25);
+  $('sonKayit').innerHTML = son.map(k => satirKayit(k, false)).join('') || '<li class="yok">Kayıt yok.</li>';
+  if (acikParti) partiAc(acikParti, true);
+}
+function satirKayit(k, iptalDugme) {
+  const ip = O.iptal.get(k.id);
+  return `<li class="${ip ? 'iptal' : ''}"><div>${tarihSaat(k.zaman)}<small>${esc(k.kim || '')}${k.kaynak === 'bulut' ? ' · bulut' : ' · saha'}</small></div>
+    <div><span class="etiket ${TUR_RENK[k.tur] || ''}">${esc((U.TURLER[k.tur] || {}).kisa || k.tur)}</span> ${esc(U.metin(k))}${ayrinti(k)}${ip ? `<small>İptal: ${esc(ip.veri.neden)} (${esc(ip.kim)})</small>` : ''}</div>
+    <div>${iptalDugme && !ip && k.tur !== 'iptal' && yetki() ? `<button class="btn ghost kucuk" data-iptal="${k.id}">İptal et</button>` : ''}</div></li>`;
+}
+function ayrinti(k) {
+  const v = k.veri || {}, T = U.TURLER[k.tur]; if (!T) return '';
+  const p = [];
+  for (const a of T.alanlar) {
+    if (['parti', 'zaman', 'unite', 'islem', 'flush', 'asama', 'konu', 'hedef'].includes(a.ad) || v[a.ad] == null) continue;
+    if (a.tip === 'liste') p.push(v[a.ad].map(x => `${x.ad}${x.kg != null ? ' ' + sayi(x.kg) + ' kg' : ''}${x.tedarikci ? ' (' + x.tedarikci + ')' : ''}`).join(', '));
+    else if (a.tip === 'secim') p.push(`${a.etiket}: ${(a.secenek.find(s => s[0] === v[a.ad]) || [, v[a.ad]])[1]}`);
+    else if (a.tip === 'sayi') p.push(`${a.etiket} ${sayi(v[a.ad], 2)}${a.birim ? ' ' + a.birim : ''}`);
+    else p.push(a.ad === 'not' || a.ad === 'aciklama' ? `“${v[a.ad]}”` : `${a.etiket}: ${v[a.ad]}`);
+  }
+  return p.length ? `<small>${esc(p.join(' · '))}</small>` : '';
+}
+
+/* ---------- ünite menüsü ---------- */
+$('uniteler').addEventListener('click', async e => {
+  const b = e.target.closest('.un'); if (!b) return;
+  const u = b.dataset.u, x = O.uniteler[u];
+  if (!yetki()) { if (x) partiAc(x.parti); return; }
+  const secenek = x ? [...(u.startsWith('O') ? [{ etiket: 'Hasat gir', deger: 'hasat' }] : []), { etiket: 'Analiz', deger: 'analiz' }, { etiket: 'Gözlem', deger: 'gozlem' }, { etiket: 'Boşaltma', deger: 'bosaltma' }, { etiket: 'Partiyi aç', deger: 'parti', sinif: 'ghost' }]
+    : [{ etiket: 'Dolum', deger: 'dolum' }, { etiket: 'Gözlem', deger: 'gozlem' }, { etiket: 'Vazgeç', deger: null, sinif: 'ghost' }];
+  const s = await M.kutu({ baslik: `${UNITE_ADI(u)}${x ? ' · ' + x.parti : ' · boş'}`, govde: x ? `<p>${esc(x.parti)} bu üniteye ${tarihSaat(x.zaman)} tarihinde doldu (${gunOnce(x.zaman)}).</p>` : '<p>Bu ünitede kayıtlı parti yok.</p>', dugmeler: secenek });
+  if (!s) return;
+  if (s === 'parti') return partiAc(x.parti);
+  if (s === 'dolum' || s === 'bosaltma') return formAc('hareket', { islem: s, unite: u, parti: x ? x.parti : undefined });
+  formAc(s, { unite: u, parti: x ? x.parti : undefined });
+});
+
+/* ---------- parti ayrıntısı ---------- */
+function partiAc(kod, sessiz) {
+  const p = O.partiler.get(kod); if (!p) { if (!sessiz) M.tost('Parti bulunamadı', 'bad'); return; }
+  acikParti = kod;
+  $('cBas').textContent = kod;
+  $('cAlt').textContent = `${p.zaman ? 'Başlangıç ' + tarihSaat(p.zaman) : 'Parti kaydı yok'} · ${p.uniteler.length ? 'şu an ' + p.uniteler.join(', ') : p.durum}`;
+  const odaBazli = {};
+  for (const h of p.hasatlar) { const o = odaBazli[h.unite] || (odaBazli[h.unite] = { kg: 0, f: {} }); o.kg += h.veri.kg || 0; o.f[h.veri.flush] = (o.f[h.veri.flush] || 0) + (h.veri.kg || 0); }
+  const hepsi = kayitlar.filter(k => k.parti === kod || (k.tur === 'iptal' && kayitlar.some(x => x.id === k.veri.hedef && x.parti === kod))).sort((a, b) => b.zaman - a.zaman);
+  $('cGov').innerHTML = `<div class="kutucuk"><div><b>${p.hasatKg ? sayi(p.hasatKg) : '—'}</b><small>hasat (kg)</small></div><div><b>${p.odaTon ? sayi(p.odaTon, 1) : '—'}</b><small>odalara giren (ton)</small></div><div><b>${p.verim != null ? sayi(p.verim) : '—'}</b><small>verim (kg/ton)</small></div></div>
+    ${Object.keys(odaBazli).length ? `<table class="t" style="margin-bottom:12px"><thead><tr><th>Oda</th><th class="num">Ton</th><th class="num">1. flush</th><th class="num">2. flush</th><th class="num">3. flush</th><th class="num">Toplam</th><th class="num">kg/ton</th></tr></thead><tbody>${Object.entries(odaBazli).sort().map(([u, o]) => `<tr><td>${esc(u)}</td><td class="num">${sayi(p.dolumTon[u], 1)}</td>${[1, 2, 3].map(f => `<td class="num">${sayi(o.f[f] || null)}</td>`).join('')}<td class="num"><b>${sayi(o.kg)}</b></td><td class="num">${p.dolumTon[u] ? sayi(o.kg / p.dolumTon[u]) : '—'}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${yetki() ? `<div class="satir" style="margin-bottom:10px;flex-wrap:wrap">${['hareket', 'analiz', 'hasat', 'gozlem'].map(t => `<button class="btn ghost kucuk" data-yeni="${t}">${esc(U.TURLER[t].ad)}</button>`).join('')}</div>` : ''}
+    <h3 style="margin:6px 0">Zaman çizgisi</h3><ul class="zaman-cizgi">${hepsi.map(k => satirKayit(k, true)).join('')}</ul>`;
+  const c = $('cek'); c.hidden = false; c.setAttribute('aria-hidden', 'false'); requestAnimationFrame(() => c.classList.add('acik'));
+}
+function cekmeceKapat() { const c = $('cek'); c.classList.remove('acik'); c.setAttribute('aria-hidden', 'true'); acikParti = null; setTimeout(() => { if (!acikParti) c.hidden = true; }, 250); }
+$('cKapat').onclick = cekmeceKapat;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && acikParti && !document.querySelector('dialog[open]')) cekmeceKapat(); });
+$('cGov').addEventListener('click', async e => {
+  const y = e.target.closest('[data-yeni]'); if (y) { const p = O.partiler.get(acikParti); return formAc(y.dataset.yeni, { parti: acikParti, unite: p && p.uniteler.length === 1 ? p.uniteler[0] : undefined }); }
+  const ip = e.target.closest('[data-iptal]'); if (ip) iptalEt(ip.dataset.iptal);
+});
+$('pTb').addEventListener('click', e => { const tr = e.target.closest('tr[data-p]'); if (tr) partiAc(tr.dataset.p); });
+$('pTb').addEventListener('keydown', e => { if (e.key === 'Enter') { const tr = e.target.closest('tr[data-p]'); if (tr) partiAc(tr.dataset.p); } });
+$('pFiltre').onchange = ciz; $('pAra').oninput = ciz;
+
+async function iptalEt(id) {
+  const k = kayitlar.find(x => x.id === id); if (!k) return;
+  const neden = await M.kutu({ baslik: 'Kaydı iptal et', govde: `<p>${esc(U.metin(k))} (${tarihSaat(k.zaman)}, ${esc(k.kim)})</p><p class="ipucu">Kayıt silinmez; iptal edildi olarak işaretlenir ve hesaplara girmez. Yanlış girildiyse iptal edip doğrusunu yeniden girin.</p><input id="ipNeden" placeholder="Neden (ör. yanlış oda seçildi)" style="width:100%">`,
+    dugmeler: [{ etiket: 'Vazgeç', deger: null, sinif: 'ghost' }, { etiket: 'İptal et', deger: d => d.querySelector('#ipNeden').value.trim() || '', sinif: 'tehlike' }] });
+  if (neden == null) return;
+  if (neden.length < 3) return M.tost('İptal nedenini yazın', 'bad');
+  const r = await M.komut('uretim', { tur: 'iptal', id: crypto.randomUUID(), hedef: id, neden });
+  if (r.ok) { M.tost('Kayıt iptal edildi'); yukleKayit(); }
+}
+
+/* ---------- form ---------- */
+const yerelZaman = t => { const d = new Date(t - new Date(t).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+function alanHtml(a, on) {
+  const id = `f_${a.ad}`, deger = on[a.ad] != null ? on[a.ad] : a.varsayilan;
+  const etiket = `${esc(a.etiket)}${a.zorunlu ? ' *' : ''}${a.ipucu ? ` <small>${esc(a.ipucu)}</small>` : ''}`;
+  if (a.tip === 'secim') return `<label class="${a.secenek.length > 3 ? 'tam' : ''}"><span>${etiket}</span><div class="secimler" data-alan="${a.ad}" role="radiogroup" aria-label="${esc(a.etiket)}">${a.secenek.map(([v, ad]) => `<button type="button" role="radio" data-v="${esc(v)}" class="${String(deger) === v ? 'secili' : ''}" aria-checked="${String(deger) === v}">${esc(ad)}</button>`).join('')}</div></label>`;
+  if (a.tip === 'zaman') return `<label><span>${etiket}</span><input type="datetime-local" id="${id}" aria-label="${esc(a.etiket)}" value="${yerelZaman(deger || Date.now())}"></label>`;
+  if (a.tip === 'unite') {
+    const l = uniteListe.filter(u => !a.sinif || u.startsWith(a.sinif));
+    return `<label><span>${etiket}</span><select id="${id}" aria-label="${esc(a.etiket)}"><option value="">Seçin</option>${l.map(u => `<option value="${u}"${u === deger ? ' selected' : ''}>${esc(UNITE_ADI(u))}${O.uniteler[u] ? ' · ' + esc(O.uniteler[u].parti) : ''}</option>`).join('')}</select></label>`;
+  }
+  if (a.tip === 'parti') {
+    const l = [...O.partiler.values()].filter(p => p.kayit).sort((x, y) => (y.uniteler.length - x.uniteler.length) || (y.zaman - x.zaman));
+    return `<label><span>${etiket}</span><select id="${id}" aria-label="${esc(a.etiket)}"><option value="">${a.zorunlu ? 'Seçin' : '—'}</option>${l.map(p => `<option value="${esc(p.kod)}"${p.kod === deger ? ' selected' : ''}>${esc(p.kod)}${p.uniteler.length ? ' · ' + esc(p.uniteler.join(', ')) : ''}</option>`).join('')}</select></label>`;
+  }
+  if (a.tip === 'yazi') return `<label class="tam"><span>${etiket}</span><textarea id="${id}" rows="2" aria-label="${esc(a.etiket)}">${esc(deger || '')}</textarea></label>`;
+  if (a.tip === 'sayi') return `<label><span>${etiket}</span><span class="birimli"><input id="${id}" inputmode="decimal" autocomplete="off" aria-label="${esc(a.etiket)}" value="${deger != null ? esc(String(deger).replace('.', ',')) : ''}">${a.birim ? `<span>${esc(a.birim)}</span>` : ''}</span></label>`;
+  if (a.tip === 'liste') return `<div class="tam"><label><span>${etiket}</span></label><table class="liste-t" id="${id}"><tbody>${[0, 1, 2, 3].map(() => listeSatir(a)).join('')}</tbody></table><button type="button" class="btn ghost kucuk" data-satir="${a.ad}">Satır ekle</button>
+    <datalist id="dl_${a.ad}">${(a.alanlar.find(b => b.oneri) || { oneri: [] }).oneri.map(o => `<option value="${esc(o)}">`).join('')}</datalist></div>`;
+  return `<label><span>${etiket}</span><input id="${id}" value="${esc(deger || '')}" autocomplete="off" aria-label="${esc(a.etiket)}"></label>`;
+}
+const listeSatir = a => `<tr>${a.alanlar.map(b => `<td><input data-b="${b.ad}" placeholder="${esc(b.etiket)}"${b.oneri ? ` list="dl_${a.ad}"` : ''}${b.tip === 'sayi' ? ' inputmode="decimal"' : ''} aria-label="${esc(b.etiket)}"></td>`).join('')}</tr>`;
+
+function formAc(tur, on) {
+  const T = U.TURLER[tur]; if (!T) return;
+  const id = crypto.randomUUID();     // aynı form iki kez gönderilse de tek kayıt olur
+  const d = document.createElement('dialog'); d.className = 'formk';
+  d.innerHTML = `<form method="dialog"><div class="ic"><h2>${esc(T.ad)}</h2><p class="form-ac">${esc(T.aciklama)}</p><div class="form">${T.alanlar.map(a => alanHtml(a, on)).join('')}</div><div class="form-hata" role="alert"></div></div>
+    <div class="alt"><button type="button" class="btn ghost" data-k="vazgec">Vazgeç</button><button type="submit" class="btn" data-k="kaydet">Kaydet</button></div></form>`;
+  document.body.appendChild(d); d.showModal();
+  d.addEventListener('close', () => setTimeout(() => d.remove(), 0));
+  d.querySelector('[data-k="vazgec"]').onclick = () => d.close();
+  d.addEventListener('click', e => {
+    const b = e.target.closest('.secimler button'); if (b) { for (const x of b.parentNode.children) { x.classList.toggle('secili', x === b); x.setAttribute('aria-checked', x === b); } secimDegisti(d, tur, b.parentNode.dataset.alan); }
+    const s = e.target.closest('[data-satir]'); if (s) { const a = T.alanlar.find(x => x.ad === s.dataset.satir); d.querySelector(`#f_${a.ad} tbody`).insertAdjacentHTML('beforeend', listeSatir(a)); }
+  });
+  // ünite seçilince içindeki parti kendiliğinden gelsin (hasat, boşaltma, analiz, gözlem)
+  const us = d.querySelector('#f_unite'), ps = d.querySelector('#f_parti');
+  if (us && ps) us.addEventListener('change', () => { const x = O.uniteler[us.value]; const dolum = tur === 'hareket' && secimDeger(d, 'islem') === 'dolum'; if (x && !dolum) ps.value = x.parti; });
+  d.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const g = { tur, id };
+    for (const a of T.alanlar) {
+      if (a.tip === 'secim') g[a.ad] = secimDeger(d, a.ad);
+      else if (a.tip === 'zaman') { const v = d.querySelector(`#f_${a.ad}`).value; g[a.ad] = v ? new Date(v).getTime() : ''; }
+      else if (a.tip === 'liste') g[a.ad] = [...d.querySelectorAll(`#f_${a.ad} tbody tr`)].map(tr => Object.fromEntries([...tr.querySelectorAll('input')].map(i => [i.dataset.b, i.value]))).filter(x => Object.values(x).some(v => v.trim()));
+      else g[a.ad] = d.querySelector(`#f_${a.ad}`).value;
+    }
+    const [h] = U.dogrula(g, { baglam: U.baglamKur(kayitlar) });
+    const hk = d.querySelector('.form-hata');
+    if (h) { hk.textContent = h; return; }
+    const kb = d.querySelector('[data-k="kaydet"]'); kb.disabled = true; kb.textContent = 'Kaydediliyor…'; hk.textContent = '';
+    const r = await M.komut('uretim', g, { sessiz: true });
+    kb.disabled = false; kb.textContent = 'Kaydet';
+    if (!r.ok) { hk.textContent = r.j.hata || `Kaydedilemedi (${r.kod})`; return; }
+    d.close(); M.tost(`Kaydedildi: ${U.metin(r.j.kayit || { ...g, veri: g })}`); yukleKayit();
+  });
+  const ilk = d.querySelector('.form input:not([type=datetime-local]), .form select'); if (ilk && !ilk.value) ilk.focus();
+}
+const secimDeger = (d, ad) => { const b = d.querySelector(`.secimler[data-alan="${ad}"] button.secili`); return b ? b.dataset.v : ''; };
+function secimDegisti(d, tur, ad) {
+  // boşaltmada ünite seçiliyse partisi gelsin; dolumda boş ünite önerilir
+  if (tur === 'hareket' && ad === 'islem') { const us = d.querySelector('#f_unite'), ps = d.querySelector('#f_parti'); const x = O.uniteler[us.value]; if (secimDeger(d, 'islem') === 'bosaltma' && x) ps.value = x.parti; }
+}
+
+/* ---------- CSV ---------- */
+$('csvBtn').onclick = () => {
+  const alanlar = new Set(); for (const k of kayitlar) for (const a of Object.keys(k.veri || {})) alanlar.add(a);
+  const sut = ['id', 'tur', 'zaman', 'parti', 'unite', 'kim', 'kaynak', 'iptal', ...alanlar];
+  const h = v => { const s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const satirlar = [sut.join(';'), ...[...kayitlar].sort((a, b) => a.zaman - b.zaman).map(k => sut.map(c => c === 'zaman' ? new Date(k.zaman).toLocaleString('tr-TR') : c === 'iptal' ? (O.iptal.has(k.id) ? 'evet' : '') : alanlar.has(c) && !(c in k) ? h(typeof (k.veri || {})[c] === 'number' ? String(k.veri[c]).replace('.', ',') : (k.veri || {})[c]) : h(k[c])).join(';'))];
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + satirlar.join('\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = `makom-uretim-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+M.basla({
+  kur: D => {
+    uniteListe = [...new Set(D.harita.sinyaller.map(s => M.unite(s.kod)))].filter(u => /^[A-Z]{1,4}\d{1,3}$/.test(u) && u !== 'SYS')
+      .sort((a, b) => (SIRA[M.sinif(a)] || 9) - (SIRA[M.sinif(b)] || 9) || +a.replace(/\D/g, '') - +b.replace(/\D/g, ''));
+    hizliCiz(); yukleKayit();
+  },
+  uretim: yenile,
+});
+})();
+</script>
+</body>
+</html>

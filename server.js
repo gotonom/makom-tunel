@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
+const DB = require('./db');
 
 const DOCS = path.join(__dirname, 'docs');
 const EDGE = path.join(__dirname, 'edge');
@@ -24,10 +25,10 @@ const pages = {};
 for (const f of fs.readdirSync(DOCS)) if (f.endsWith('.html')) pages['/' + f] = fs.readFileSync(path.join(DOCS, f));
 pages['/'] = pages['/index.html'];
 // canlı sayfalar: yalnız giriş yapmış kullanıcıya
-const CANLI_SAYFA = { '/tesis': 'tesis.html', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html' };
+const CANLI_SAYFA = { '/tesis': 'tesis.html', '/uretim': 'uretim.html', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html' };
 const liveP = {};
 for (const [u, f] of Object.entries(CANLI_SAYFA)) liveP[u] = fs.readFileSync(path.join(EDGE, f));
-const assets = { '/canli-bar.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'canli-bar.js'))], '/ortak.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'ortak.js'))], '/ortak.css': ['text/css; charset=utf-8', fs.readFileSync(path.join(EDGE, 'ortak.css'))] };
+const assets = { '/uretim.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'uretim.js'))], '/canli-bar.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'canli-bar.js'))], '/ortak.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'ortak.js'))], '/ortak.css': ['text/css; charset=utf-8', fs.readFileSync(path.join(EDGE, 'ortak.css'))] };
 // share cards (Open Graph images)
 const images = {};
 for (const f of fs.readdirSync(path.join(DOCS, 'og'))) if (f.endsWith('.png')) images['/og/' + f] = fs.readFileSync(path.join(DOCS, 'og', f));
@@ -80,7 +81,7 @@ function basarisiz(...anahtarlar) { for (const a of anahtarlar) { const d = dene
 // Komut → gereken rol. Kontrol PLC'de kalır; bulut yalnız hedef ve parametre gönderir.
 const KOMUT_ROL = {
   yaz: 'operator', uzaktan: 'operator', 'toplu-yaz': 'operator', program: 'operator', 'alarm-onayla': 'operator', 'alarm-raf': 'operator', 'alarm-raftan': 'operator',
-  'alarm-blok': 'operator', not: 'operator', yokla: 'operator', gecmis: 'izleyici', 'harita-indir': 'operator', 'kurallar-indir': 'operator', 'harita-yedekler': 'operator',
+  'alarm-blok': 'operator', not: 'operator', uretim: 'operator', yokla: 'operator', gecmis: 'izleyici', 'harita-indir': 'operator', 'kurallar-indir': 'operator', 'harita-yedekler': 'operator',
   baglanti: 'yonetici', harita: 'yonetici', 'harita-geri': 'yonetici', kurallar: 'yonetici',
 };
 function receteRol(b) { return b.islem === 'uygula' ? 'operator' : 'yonetici'; }
@@ -114,7 +115,7 @@ function alarmlar() {
 function tamDurum(o) {
   return { servis: 'makom-edge', bulut: true, ben: { kim: o.kim, rol: o.rol }, edgeSon: edge.son, ayar: edge.ayar || BOS_AYAR,
     harita: edge.ek.harita || BOS.harita, kurallar: edge.ek.kurallar || BOS.kurallar, alarmlar: alarmlar(), receteler: edge.ek.receteler || BOS.receteler,
-    degisiklikler: edge.ek.degisiklikler || BOS.degisiklikler, oneriler: edge.ek.oneriler || BOS.oneriler, olaylar: edge.olaylar.slice(0, 50), ...anlik() };
+    degisiklikler: edge.ek.degisiklikler || BOS.degisiklikler, oneriler: edge.ek.oneriler || BOS.oneriler, olaylar: edge.olaylar.slice(0, 50), veritabani: { hazir: DB.db.hazir, hata: DB.db.hata }, ...anlik() };
 }
 
 const akislar = new Set();
@@ -122,7 +123,7 @@ function yayinla(tur, veri) { const m = `event: ${tur}\ndata: ${JSON.stringify(v
 // saha bilgisayarı susarsa panellere bağlantı yok bilgisi gitsin; proxy bağlantıyı kapatmasın diye boş satır
 setInterval(() => { if (!edgeBagli()) yayinla('degerler', anlik()); for (const r of akislar) r.write(': \n\n'); }, 3000);
 
-const OLAY_ADI = { harita: 'harita', alarmlar: 'alarmlar', kurallar: 'kurallar', receteler: 'receteler', degisiklikler: 'degisiklikler', oneriler: 'oneriler' };
+const OLAY_ADI = { harita: 'harita', alarmlar: 'alarmlar', kurallar: 'kurallar', receteler: 'receteler', degisiklikler: 'degisiklikler', oneriler: 'oneriler', uretim: 'uretim' };
 function edgeSenk(b) {
   const ilk = !edgeBagli();
   edge.son = Date.now();
@@ -136,7 +137,7 @@ function edgeSenk(b) {
   for (const [ad, v] of Object.entries(b.ek || {})) {
     if (!OLAY_ADI[ad] || !v) continue;
     edge.ek[ad] = v; edge.surum = { ...(edge.surum || {}), [ad]: (b.surumler || {})[ad] };
-    yayinla(OLAY_ADI[ad], ad === 'harita' ? {} : ad === 'alarmlar' ? alarmlar() : v);
+    yayinla(OLAY_ADI[ad], ad === 'harita' || ad === 'uretim' ? {} : ad === 'alarmlar' ? alarmlar() : v);
     if (ad === 'alarmlar') bildir();
   }
   for (const o of (b.olaylar || []).slice(-200)) { edge.olaylar.unshift(o); yayinla('olay', o); }
@@ -147,7 +148,8 @@ function edgeSenk(b) {
   const iste = Object.keys(OLAY_ADI).filter(ad => !edge.ek[ad] || (b.surumler || {})[ad] !== (edge.surum || {})[ad]);
   if (!edge.tam) iste.push('anlik');
   const simdi = Date.now();
-  return { iste, komutlar: kuyruk.splice(0).map(k => ({ ...k, yas_ms: simdi - k.zaman })) };
+  DB.sahadan(b);
+  return { iste, komutlar: kuyruk.splice(0).map(k => ({ ...k, yas_ms: simdi - k.zaman })), ...DB.cevap(b.uretimSeq) };
 }
 
 function komut(k) {
@@ -254,6 +256,11 @@ http.createServer(async (req, res) => {
       if (!o) return json(res, 401, { hata: 'Giriş gerekli', giris: '/giris' });
       if (url === '/api/ben' && req.method === 'GET') return json(res, 200, { kim: o.kim, rol: o.rol });
       if (url === '/api/durum' && req.method === 'GET') return json(res, 200, tamDurum(o));
+      if (url === '/api/uretim' && req.method === 'GET') {
+        if (DB.db.hazir) return json(res, 200, { surum: DB.db.sonSeq, kayitlar: DB.db.kayitlar, aktarim: { db: true, kaynak: 'veritabani' } });
+        const e = edge.ek.uretim || { surum: 0, liste: [] };
+        return json(res, 200, { surum: e.surum, kayitlar: e.liste, aktarim: { db: false, kaynak: 'saha', hata: DB.db.hata } });
+      }
       if (url === '/api/akis' && req.method === 'GET') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
         res.write(`event: degerler\ndata: ${JSON.stringify(anlik())}\n\n`);
@@ -269,7 +276,8 @@ http.createServer(async (req, res) => {
         if (sinirli('komut:' + o.kim, 40, 10000)) return json(res, 429, { hata: 'Çok sık komut; birkaç saniye bekleyin' });
         basarisiz('komut:' + o.kim);
         if (tur === 'uzaktan' && b.iste && ROLLER[o.rol] < ROLLER.yonetici) return json(res, 403, { hata: 'Uzaktan kontrol istemek için yönetici yetkisi gerekli' });
-        const [k, v] = await komut({ tur, govde: b, kim: o.kim });
+        // üretim kaydı: bulutta veritabanı varsa doğrudan oraya (saha bilgisayarı kapalı olsa da girilir), yoksa sahaya
+        const [k, v] = tur === 'uretim' && DB.db.hazir ? await DB.panelden(b, o.kim) : await komut({ tur, govde: b, kim: o.kim });
         return json(res, k, v);
       }
       return json(res, 404, { hata: 'Bulunamadı' });
@@ -295,3 +303,6 @@ http.createServer(async (req, res) => {
     res.end(req.method === 'HEAD' ? undefined : page);
   } catch (e) { if (!res.headersSent) json(res, 400, { hata: e.message }); }
 }).listen(port, '0.0.0.0', () => console.log(`MAKOM panels on :${port}${CANLI ? ` · canlı bağlantı açık · ${TEK_SIFRE ? 'tek panel şifresi' : kullanicilar.size + ' kullanıcı'}${WEBHOOK ? ' · alarm bildirimi açık' : ''}` : ' · canlı bağlantı kapalı (EDGE_TOKEN ve kullanıcılar yok)'}`));
+// Bulut veritabanı (DATABASE_URL): üretim kayıtları, dakikalık ölçümler ve olaylar
+DB.db.dinle = () => yayinla('uretim', {});
+if (CANLI) DB.kur();

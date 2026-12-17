@@ -19,6 +19,8 @@ const H = require('./harita');
 const A = require('./alarm');
 const { Receteler, sinifAl } = require('./recete');
 const K = require('./kalici');
+const U = require('./uretim');
+const { Aktarim } = require('./aktarim');
 
 const DIZIN = __dirname;
 const VERI = path.resolve(DIZIN, process.env.VERI_DIZINI || 'veri');
@@ -86,6 +88,30 @@ try {   // son değişiklikleri yeniden başlatmada geri yükle
   for (const l of fs.readFileSync(f, 'utf8').trim().split('\n').reverse()) { let o; try { o = JSON.parse(l); } catch (e) { continue; } if (o.tur !== 'program-yazma') degisiklikler.push(o); if (degisiklikler.length >= 300) break; }
 } catch (e) { /* */ }
 
+/* ---------- üretim kayıtları (parti, dolum/boşaltma, analiz, hasat, gözlem) ----------
+   veri/uretim.jsonl: yalnız eklenen, değişmeyen günlük. Buluttan girilenler de buraya gelir; saha internetsiz
+   kalsa bile bütün geçmiş burada görünür ve yeni kayıt girilebilir (bağlantı gelince buluta gider). */
+const URETIM = path.join(VERI, 'uretim.jsonl');
+const uretim = { liste: [], ids: new Set(), surum: 1 };
+try {
+  for (const l of fs.readFileSync(URETIM, 'utf8').split('\n')) { if (!l.trim()) continue; let k; try { k = JSON.parse(l); } catch (e) { continue; } if (U.bicimli(k) && !uretim.ids.has(k.id)) { uretim.liste.push(k); uretim.ids.add(k.id); } }
+} catch (e) { if (e.code !== 'ENOENT') console.error(`uretim.jsonl okunamadı: ${e.message}`); }
+function uretimEkle(k) {
+  if (uretim.ids.has(k.id)) return false;
+  fs.mkdirSync(VERI, { recursive: true });
+  const fd = fs.openSync(URETIM, 'a'); try { fs.writeSync(fd, JSON.stringify(k) + '\n'); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  uretim.liste.push(k); uretim.ids.add(k.id); uretim.surum++;
+  yayinla('uretim', { id: k.id });
+  return true;
+}
+function uretimKomut(b, kim, kaynak) {
+  const [h, k] = U.dogrula(b, { kim, kaynak: 'saha', baglam: U.baglamKur(uretim.liste) });
+  if (h) { if (b && uretim.ids.has(String(b.id || '').toLowerCase())) return [200, { tamam: true, tekrar: true }]; return [400, { hata: h }]; }
+  if (!uretimEkle(k)) return [200, { tamam: true, tekrar: true }];
+  degisiklik({ kim, kaynak, tur: 'uretim', kayit: k.id, unite: k.unite || undefined, mesaj: U.metin(k) });
+  return [200, { tamam: true, kayit: k }];
+}
+
 /* ---------- harita ---------- */
 const degerler = new Map();     // kod → { deger, ham, kalite, zaman, degisti, hata }
 let harita = { sinyaller: [], hatalar: [], uyarilar: [], kodlar: new Map(), yuklendi: null, surum: 1 };
@@ -148,7 +174,7 @@ class Plc {
       // ikisi birlikte yeniden başlar): bu PLC'deki ünitelerin programları hedeflerini yeniden yazar, aradaki fark elle değişiklik sayılmaz
       recete.plcYenidenBaglandi(new Set(harita.sinyaller.filter(x => plcAdi(x) === this.ad).map(x => x.kod.split('-')[0])));
     } catch (e) {
-      const ilk = b.durum !== 'baglanamadi' || b.hata !== e.message;
+      const ilk = b.durum !== 'baglanamadi' || b.hata !== hataTr(e);
       b.durum = 'baglanamadi'; b.hata = hataTr(e); b.bagliSince = null;
       if (ilk) olay('hata', `PLC "${this.ad}" bağlanamadı (${this.host}:${this.port}): ${hataTr(e)}`);
     }
@@ -740,6 +766,7 @@ const KOMUTLAR = {
   recete: (b, k, kay) => receteKomut(b, k, kay),
   program: (b, k) => programKomut(b, k),
   gecmis: b => gecmis(b),
+  uretim: (b, k, kay) => uretimKomut(b, k, kay),
 };
 // Sahada onay: yazma açıkken buluttan gelen ve yazma kapısının kendisini değiştiren istekler (PLC adresi, yazılabilir
 // satırlar veya sınırları, uzaktan kontrol isteği) hemen uygulanmaz; sahadaki yerel panelde onay bekler. Yazma kapalıyken
@@ -798,6 +825,28 @@ setInterval(() => {
   ekle(`degerler-${gun(Date.now())}.jsonl`, JSON.stringify({ t: new Date().toISOString(), d }) + '\n');
 }, (ayar.kayit_araligi_s || 60) * 1000);
 
+// Dakikalık ölçüm özeti (AI/ML ve bulut veritabanı için): her sinyal saniyede bir örneklenir; dakika sonunda ünite
+// başına bir satır yazılır: d = ortalama, m = [en düşük, en yüksek] (yalnız dakika içinde değiştiyse), n = örnek sayısı.
+const dakika = new Map(); let dakikaBas = Math.floor(Date.now() / 60000) * 60000;
+const yuvarla = x => Math.round(x * 1000) / 1000;
+function olcumYaz(t) {
+  const u = new Map();
+  for (const [kod, a] of dakika) {
+    const un = kod.split('-')[0]; let r = u.get(un); if (!r) u.set(un, r = { t: new Date(t).toISOString(), u: un, n: 0, d: {} });
+    r.d[kod] = yuvarla(a.s / a.n); if (a.mx - a.mn > 1e-9) (r.m || (r.m = {}))[kod] = [yuvarla(a.mn), yuvarla(a.mx)]; if (a.n > r.n) r.n = a.n;
+  }
+  if (u.size) ekle(`olcum-${gun(t)}.jsonl`, [...u.values()].map(r => JSON.stringify(r)).join('\n') + '\n');
+}
+setInterval(() => {
+  const simdi = Date.now(), bas = Math.floor(simdi / 60000) * 60000;
+  if (bas !== dakikaBas) { olcumYaz(dakikaBas); dakika.clear(); dakikaBas = bas; }
+  for (const [kod, v] of degerler) {
+    if (v.kalite !== 'iyi' || v.deger == null || simdi - v.zaman > 3000) continue;
+    const x = Number(v.deger); if (!Number.isFinite(x)) continue;
+    const a = dakika.get(kod); if (!a) dakika.set(kod, { s: x, n: 1, mn: x, mx: x }); else { a.s += x; a.n++; if (x < a.mn) a.mn = x; if (x > a.mx) a.mx = x; }
+  }
+}, 1000);
+
 // Bakım: dünkü ve daha eski değer dosyaları sıkıştırılır (~10 kat küçülür), süresi dolan günlükler silinir.
 // Değerler kayit_saklama_gun (365), olay/alarm/değişiklik günlükleri 3 yıl saklanır.
 async function bakim() {
@@ -805,11 +854,11 @@ async function bakim() {
   const sakla = (ayar.kayit_saklama_gun || 365) * 86400000, uzun = 3 * 365 * 86400000;
   let dosyalar; try { dosyalar = await fs.promises.readdir(KAYIT); } catch (e) { return; }
   for (const f of dosyalar) {
-    const m = f.match(/^(degerler|olaylar|alarmlar|degisiklikler)-(\d{4}-\d{2}(?:-\d{2})?)\.(jsonl|log)(\.gz)?$/); if (!m) continue;
+    const m = f.match(/^(degerler|olcum|olaylar|alarmlar|degisiklikler)-(\d{4}-\d{2}(?:-\d{2})?)\.(jsonl|log)(\.gz)?$/); if (!m) continue;
     const tarih = Date.parse(m[2].length === 7 ? m[2] + '-28' : m[2]), tam = path.join(KAYIT, f);
     try {
       if (simdi - tarih > (m[1] === 'degerler' ? sakla : uzun)) { await fs.promises.unlink(tam); continue; }
-      if (m[1] === 'degerler' && !m[4] && m[2] < bugun) {
+      if ((m[1] === 'degerler' || m[1] === 'olcum') && !m[4] && m[2] < bugun) {
         await util.promisify(require('stream').pipeline)(fs.createReadStream(tam), zlib.createGzip(), fs.createWriteStream(tam + '.gz.tmp'));
         await fs.promises.rename(tam + '.gz.tmp', tam + '.gz'); await fs.promises.unlink(tam);
       }
@@ -826,7 +875,9 @@ setInterval(() => bakim().catch(() => {}), 6 * 3600000);
    reçeteler, alarmlar, kayıt) yalnız sürümü değişince ve bulut isteyince gider. */
 const bulut = { durum: BULUT && EDGE_TOKEN ? 'bekliyor' : 'kapali', hata: '', son: 0 };
 const bulutSonuclar = [];
-let senkteMi = false, hemenSenk = false, bulutIste = ['harita', 'alarmlar', 'kurallar', 'receteler', 'degisiklikler'];
+let senkteMi = false, hemenSenk = false, bulutIste = ['harita', 'alarmlar', 'kurallar', 'receteler', 'degisiklikler', 'uretim'];
+const aktarim = new Aktarim({ kayitDizini: KAYIT, veriDizini: VERI, olay });
+let bulutDb = false;   // bulutta veritabanı var mı (son cevaptan)
 const UZUN = new Set(['baglanti', 'harita', 'harita-geri', 'kurallar', 'toplu-yaz', 'recete', 'gecmis']);
 const gorulenKomut = new Set();
 let komutZinciri = Promise.resolve();
@@ -848,9 +899,10 @@ function yavas(ad) {
   if (ad === 'kurallar') return kuralOzet();
   if (ad === 'receteler') return { ...recete.durum(), programlar: recete.programlar };
   if (ad === 'degisiklikler') return { surum: degSurum, liste: degisiklikler.slice(0, 200) };
+  if (ad === 'uretim') return { surum: uretim.surum, liste: uretim.liste };
   return undefined;
 }
-const surumler = () => ({ harita: harita.surum, alarmlar: alarm.surum, kurallar: kurallar.surum, receteler: recete.surum, degisiklikler: degSurum, oneriler: oneriSurum });
+const surumler = () => ({ harita: harita.surum, alarmlar: alarm.surum, kurallar: kurallar.surum, receteler: recete.surum, degisiklikler: degSurum, oneriler: oneriSurum, uretim: uretim.surum });
 // Değerler buluta fark olarak gider (yalnız değişenler); tam liste 5 dakikada bir, bulut isteyince ve hatadan sonra.
 // 1000 sinyalin tamamı saniyede ~50 KB, günde ~4 GB eder; tesisin interneti mobil hat olabilir.
 const gonderilen = new Map();   // kod → bulutun aldığı son değer (JSON)
@@ -866,6 +918,7 @@ async function senk() {
   const fark = anlikFark();
   try {
     const govde = { ayar: ayarOzet(), anlik: fark.anlik, olaylar: olaylarGiden, sonuclar: sonuclarGiden, surumler: surumler(), ek: {} };
+    Object.assign(govde, aktarim.paket(bulutDb, uretim.liste.filter(k => k.seq == null)) || {});
     for (const ad of istenen) { const v = yavas(ad); if (v !== undefined) govde.ek[ad] = v; }
     const sikistirilmis = await util.promisify(zlib.gzip)(Buffer.from(JSON.stringify(govde)));
     const r = await fetch(`${BULUT}/api/edge/senk`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip', Authorization: `Bearer ${EDGE_TOKEN}` }, body: sikistirilmis, signal: AbortSignal.timeout(8000) });
@@ -877,10 +930,16 @@ async function senk() {
     bulutIste = Array.isArray(j.iste) ? j.iste.filter(x => x !== 'anlik') : [];
     if (bulut.durum !== 'bagli') olay('bilgi', `Buluta bağlanıldı: ${BULUT}`);
     bulut.durum = 'bagli'; bulut.hata = ''; bulut.son = Date.now();
+    if (!!j.db !== bulutDb) { bulutDb = !!j.db; olay('bilgi', bulutDb ? 'Bulut veritabanı açık: ölçüm, olay ve üretim kayıtları aktarılıyor' : 'Bulutta veritabanı yok: kayıtlar sahada birikiyor'); if (!bulutDb) aktarim.hata(); }
+    aktarim.onay(j);
+    let yeni = 0;
+    for (const k of j.uretimYeni || []) { if (U.bicimli(k) && Number.isFinite(k.seq)) { if (uretimEkle(k)) yeni++; if (k.seq > aktarim.uretimSeq) aktarim.uretimSeq = k.seq; } }
+    if ((j.uretimYeni || []).length) aktarim.kaydet();
+    if (yeni) olay('bilgi', `Buluttan ${yeni} üretim kaydı geldi`);
     // komutlar sırayla çalışır (iki bağlantı değişikliği gönderildiği sırayla uygulanır)
     for (const k of j.komutlar || []) komutZinciri = komutZinciri.then(() => komutCalistir(k)).catch(e => olay('hata', `Komut hatası: ${e.message}`));
   } catch (e) {
-    bulutOlaylar.unshift(...olaylarGiden); bulutSonuclar.unshift(...sonuclarGiden);
+    bulutOlaylar.unshift(...olaylarGiden); bulutSonuclar.unshift(...sonuclarGiden); aktarim.hata();
     if (bulutOlaylar.length > 200) bulutOlaylar.splice(0, bulutOlaylar.length - 200);
     if (bulut.durum !== 'hata' || bulut.hata !== e.message) { bulut.durum = 'hata'; bulut.hata = e.message; olay('hata', `Buluta ulaşılamadı: ${e.message} · kontrol sahada sürüyor`); }
     // bulut neyi kaçırdıysa bir sonraki cevabında kendisi ister; burada her şeyi yeniden göndermek zayıf hatta senkronu kilitler
@@ -913,12 +972,12 @@ function tamDurum() {
   return { servis: 'makom-edge', surum: 2, ben: { kim: 'saha', rol: 'yonetici', yerel: true }, ayar: ayarOzet(), harita: haritaOzet(), kurallar: kuralOzet(),
     alarmlar: alarm.durum(), receteler: { ...recete.durum(), programlar: recete.programlar }, degisiklikler: { surum: degSurum, liste: degisiklikler.slice(0, 200) },
     oneriler: oneriler.map(({ govde, ...o }) => o),
-    olaylar: olaylar.slice(0, 50), bulutBag: { adres: BULUT, durum: bulut.durum, hata: bulut.hata, son: bulut.son }, ...anlikDurum() };
+    olaylar: olaylar.slice(0, 50), bulutBag: { adres: BULUT, durum: bulut.durum, hata: bulut.hata, son: bulut.son, db: bulutDb }, ...anlikDurum() };
 }
 
 /* ---------- HTTP: paneller, sayfalar, API ---------- */
 const TIPLER = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.json': 'application/json', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
-const SAYFALAR = { '/tesis': 'tesis.html', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html', '/ortak.js': 'ortak.js', '/ortak.css': 'ortak.css', '/canli-bar.js': 'canli-bar.js' };
+const SAYFALAR = { '/tesis': 'tesis.html', '/uretim': 'uretim.html', '/uretim.js': 'uretim.js', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html', '/ortak.js': 'ortak.js', '/ortak.css': 'ortak.css', '/canli-bar.js': 'canli-bar.js' };
 function dosyaGonder(res, dosya) {
   fs.readFile(dosya, (e, buf) => {
     if (e) { res.writeHead(404); return res.end('Bulunamadı'); }
@@ -944,6 +1003,7 @@ http.createServer(async (req, res) => {
   if (YEREL && url.startsWith('/api/') && !izinliHost.has(String(req.headers.host || '').toLowerCase())) { res.writeHead(403); return res.end('Yalnız bu bilgisayardan'); }
   try {
     if (req.method === 'GET' && url === '/api/durum') return json(res, 200, tamDurum());
+    if (req.method === 'GET' && url === '/api/uretim') return json(res, 200, { surum: uretim.surum, kayitlar: uretim.liste, aktarim: { db: bulutDb, bulut: bulut.durum, ...aktarim.durum(), bekleyen: uretim.liste.filter(k => k.seq == null && !aktarim.uretimAck.has(k.id)).length } });
     if (req.method === 'GET' && url === '/api/akis') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
       res.write(`event: degerler\ndata: ${JSON.stringify(anlikDurum())}\n\n`);

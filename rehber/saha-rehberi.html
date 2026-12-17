@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>MAKOM PLC · Saha Rehberi</title>
+<style>
+@page{size:A4;margin:0}
+:root{--navy:#0a2463;--navy2:#14327f;--ink:#14213d;--mut:#5b6478;--line:#dfe4ee;--soft:#f3f5fa;--ok:#1b7f4b;--okbg:#e5f4ec;--warn:#8a5200;--warnbg:#fff3df;--crit:#b4232a;--critbg:#fdecec;--blue:#2f6fed;--bluebg:#e9effd}
+*{box-sizing:border-box}
+html{background:#fff}
+body{margin:0;font:10.4pt/1.5 -apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sayfa{width:210mm;height:297mm;padding:16mm 16mm 14mm;position:relative;overflow:hidden;page-break-after:always;background:#fff}
+.sayfa:last-child{page-break-after:auto}
+.ust{display:flex;align-items:center;justify-content:space-between;font-size:8.5pt;color:var(--mut);letter-spacing:.04em;text-transform:uppercase;margin-bottom:9mm}
+.ust b{color:var(--navy);letter-spacing:.06em}
+.alt{position:absolute;left:16mm;right:16mm;bottom:9mm;display:flex;justify-content:space-between;font-size:8pt;color:var(--mut);border-top:1px solid var(--line);padding-top:3mm}
+h1{font-size:30pt;line-height:1.05;margin:0;letter-spacing:-.02em}
+h2{font-size:17pt;margin:0 0 2mm;color:var(--navy);letter-spacing:-.01em}
+h2 + .giris{margin-top:0}
+.giris{color:var(--mut);margin:0 0 6mm;font-size:10.5pt}
+h3{font-size:11.5pt;margin:5mm 0 2mm;color:var(--ink)}
+p{margin:0 0 2.5mm}
+code,.kod{font-family:"SF Mono",Menlo,monospace;font-size:9pt;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:.3mm 1.4mm}
+.etiket{display:inline-block;font-size:8pt;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:.6mm 2.4mm;border-radius:10mm}
+
+/* kapak */
+.kapak{padding:0;background:var(--navy);color:#fff}
+.kapak .ic{padding:22mm 18mm 0}
+.kapak .marka{display:flex;align-items:center;gap:4mm;font-size:9pt;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+.kapak .marka i{display:inline-block;width:9mm;height:9mm;border-radius:2mm;background:#fff;color:var(--navy);font-style:normal;font-weight:800;font-size:13pt;text-align:center;line-height:9mm}
+.kapak h1{font-size:40pt;margin:26mm 0 5mm}
+.kapak .alt-baslik{font-size:14pt;opacity:.9;max-width:150mm;line-height:1.4}
+.kapak .tarih{margin-top:9mm;display:inline-flex;gap:3mm;align-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:20mm;padding:2mm 5mm;font-size:10pt}
+.kapak .hedef{position:absolute;left:18mm;right:18mm;bottom:18mm;background:#fff;color:var(--ink);border-radius:5mm;padding:8mm 9mm}
+.kapak .hedef h3{margin:0 0 3mm;color:var(--navy);font-size:12pt}
+.kural{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin-top:5mm}
+.kural div{border-radius:3.5mm;padding:4mm;font-size:9.5pt;line-height:1.4}
+.kural b{display:block;font-size:10.5pt;margin-bottom:1mm}
+.k1{background:var(--critbg);color:#6d1418}.k2{background:var(--warnbg);color:#5c3700}.k3{background:var(--bluebg);color:#173d8f}
+.akis{display:flex;align-items:center;gap:2mm;font-size:9.5pt;margin-top:1mm;flex-wrap:wrap}
+.akis span{background:var(--soft);border:1px solid var(--line);border-radius:2.5mm;padding:1.5mm 3mm;font-weight:600}
+.akis em{font-style:normal;color:var(--mut)}
+
+/* kutular */
+.kutu{border-radius:3.5mm;padding:4mm 5mm;margin:3mm 0}
+.kutu b.bas{display:block;margin-bottom:1mm}
+.bilgi{background:var(--bluebg);color:#173d8f}
+.uyari{background:var(--warnbg);color:#5c3700}
+.tehlike{background:var(--critbg);color:#6d1418}
+.tamam{background:var(--okbg);color:#11532f}
+.iki{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+
+/* kontrol listesi */
+.liste{list-style:none;margin:0;padding:0}
+.liste li{display:grid;grid-template-columns:5.2mm 1fr;gap:3mm;padding:2.2mm 0;border-bottom:1px solid var(--line);align-items:start}
+.liste li:last-child{border-bottom:0}
+.liste li::before{content:'';width:4.2mm;height:4.2mm;border:1.6px solid var(--navy);border-radius:1mm;margin-top:.7mm}
+.liste li small{display:block;color:var(--mut);font-size:9pt}
+.grup{border:1px solid var(--line);border-radius:4mm;padding:3mm 5mm 1mm;margin-bottom:4mm}
+.grup h3{margin:1mm 0 1mm;display:flex;align-items:center;gap:2.5mm}
+.grup h3 .num{width:6mm;height:6mm;border-radius:50%;background:var(--navy);color:#fff;font-size:9pt;display:inline-grid;place-items:center}
+
+/* form */
+table.form{width:100%;border-collapse:collapse;font-size:10pt}
+table.form td{border-bottom:1px solid var(--line);padding:1.9mm 2mm;vertical-align:bottom}
+table.form td:first-child{width:62mm;font-weight:600}
+table.form td:first-child small{display:block;font-weight:400;color:var(--mut);font-size:8.5pt}
+table.form td.bos{border-bottom:1.4px solid #9aa4b8}
+table.form td.not{color:var(--mut);font-size:8.5pt;width:44mm}
+
+/* adımlar */
+.adim{display:grid;grid-template-columns:11mm 1fr;gap:4mm;margin-bottom:4.5mm}
+.adim .n{width:11mm;height:11mm;border-radius:50%;background:var(--navy);color:#fff;font-weight:700;font-size:13pt;display:grid;place-items:center}
+.adim h3{margin:1.5mm 0 1.5mm;font-size:12pt}
+.adim ol,.adim ul{margin:0 0 1.5mm;padding-left:5mm}
+.adim li{margin-bottom:.8mm}
+.ekran{border:1px solid var(--line);border-radius:3mm;overflow:hidden;margin:2.5mm 0 1mm}
+.ekran img{display:block;width:100%}
+.ekran-not{font-size:8.5pt;color:var(--mut);margin:0 0 3mm}
+.yol{font-weight:600}
+.yol i{font-style:normal;color:var(--mut);padding:0 1.2mm}
+
+/* tablo */
+table.t{width:100%;border-collapse:collapse;font-size:9.6pt}
+table.t th{text-align:left;background:var(--soft);color:var(--mut);font-size:8.5pt;text-transform:uppercase;letter-spacing:.04em;padding:2.2mm 3mm;border-bottom:1px solid var(--line)}
+table.t td{padding:2.4mm 3mm;border-bottom:1px solid var(--line);vertical-align:top}
+table.t td:first-child{font-weight:600;width:46mm}
+table.t.sik td{padding:1.7mm 3mm}
+.cizgi{height:1px;background:var(--line);margin:5mm 0}
+</style>
+</head>
+<body>
+
+<!-- 1 · KAPAK -->
+<section class="sayfa kapak">
+  <div class="ic">
+    <div class="marka"><i>M</i> MAKOM · AgriTonom · GOTONOM</div>
+    <h1>PLC Saha Rehberi</h1>
+    <div class="alt-baslik">Master PLC'ye ilk bağlantı, adres listesinin yüklenmesi ve sinyallerin tek tek doğrulanması</div>
+    <div class="tarih">18 Aralık 2026 · salt okunur ziyaret</div>
+  </div>
+  <div class="hedef">
+    <h3>Bugünün hedefi</h3>
+    <div class="akis"><span>PLC'ye bağlan</span><em>→</em><span>adresleri yükle</span><em>→</em><span>sinyalleri doğrula</span><em>→</em><span>buluttan izle</span></div>
+    <div class="kural">
+      <div class="k1"><b>Yazma kapalı kalır</b>PLC ekibi watchdog'u ve sınırları programa koymadan PLC'ye hiçbir şey yazılmaz.</div>
+      <div class="k2"><b>İzinsiz kablo yok</b>Ethernet kablosu PLC ekibinin gösterdiği porta ve onların verdiği IP ile takılır.</div>
+      <div class="k3"><b>İki ağ ayrı</b>PLC ağı ethernet'ten, internet Wi-Fi'dan. Mac iki ağı birbirine bağlamaz.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · YANINIZA ALIN -->
+<section class="sayfa">
+  <div class="ust"><b>MAKOM PLC Saha Rehberi</b><span>1 · Hazırlık</span></div>
+  <h2>Yanınıza alın</h2>
+  <p class="giris">Sahada kullanılacak bilgisayar bu <b>Mac mini</b>. Ekranı ve bataryası yok, ethernet portu dahili. Bütün proje harici <b>Dev</b> diskinde.</p>
+
+  <div class="grup"><h3><span class="num">1</span> Bilgisayar</h3>
+    <ul class="liste">
+      <li><div><b>Mac mini ve güç kablosu</b><small>Prize yakın bir yer gerekir; uzatma kablosu da alın.</small></div></li>
+      <li><div><b>Dev diski (USB)</b><small>Proje bu diskte. Mac'e takılı gitmeli ve gün boyu çıkarılmamalı; çıkarılırsa servis durur.</small></div></li>
+      <li><div><b>Ekran, klavye ve fare</b><small>Ya da laptop/iPad ile Ekran Paylaşma (aşağıdaki not). Ağ ayarı için ekrana en az bir kez ihtiyaç var.</small></div></li>
+    </ul></div>
+  <div class="grup"><h3><span class="num">2</span> Ağ</h3>
+    <ul class="liste">
+      <li><div><b>Ethernet kablosu (en az 5 m)</b><small>Mac mini'nin arkasındaki ethernet portundan PLC ağının switch'ine. Adaptör gerekmez.</small></div></li>
+      <li><div><b>İnternet: telefon hotspot'u veya tesis Wi-Fi'ı</b><small>Bulut paneli için. PLC ağı internete hiç bağlanmaz.</small></div></li>
+    </ul></div>
+  <div class="grup"><h3><span class="num">3</span> Belgeler</h3>
+    <ul class="liste">
+      <li><div><b>Bu rehber ve 3. sayfadaki form</b><small>PLC ekibinden alınacak bilgiler kalemle doldurulur.</small></div></li>
+      <li><div><b>PLC ekibinden: adres listesi (Excel) ve kart/kanal listesi</b><small>Dosya olarak alın; USB bellek ya da e-posta.</small></div></li>
+    </ul></div>
+
+  <div class="kutu bilgi"><b class="bas">Ekransız kullanmak isterseniz: Ekran Paylaşma</b>
+    Çıkmadan önce bu Mac'te <span class="yol">Sistem Ayarları <i>›</i> Genel <i>›</i> Paylaşma <i>›</i> Ekran Paylaşma</span>'yı açın. Sahada laptop veya iPad aynı Wi-Fi/hotspot'a bağlanınca Finder'da <span class="yol">Ağ</span> altından Mac mini'ye bağlanıp ekranını kullanabilirsiniz. Servis çalıştıktan sonra paneli telefondan buluttan da izleyebilirsiniz.</div>
+  <div class="kutu tamam"><b class="bas">Bu Mac'te hazır olanlar</b>
+    Node.js 22 kurulu · servis ve bağımlılıkları Dev diskinde · bulut bağlantı anahtarı yerinde · simülasyon verisi arşive alındı (sahada temiz başlar) · başlatıcı: <span class="yol">Dev <i>›</i> Projects <i>›</i> Makom <i>›</i> MAKOM-Saha-Baslat.command</span></div>
+  <div class="alt"><span>AgriTonom × MAKOM · GOTONOM</span><span>2</span></div>
+</section>
+
+<!-- 3 · PLC EKİBİNE SORULACAKLAR -->
+<section class="sayfa">
+  <div class="ust"><b>MAKOM PLC Saha Rehberi</b><span>2 · PLC ekibiyle 10 dakika</span></div>
+  <h2>PLC ekibine sorulacaklar</h2>
+  <p class="giris" style="margin-bottom:3mm">Bağlanmadan önce bu formu birlikte doldurun. Boş kalan her satır sahada bir soru işaretidir.</p>
+  <table class="form">
+    <tr><td>Master PLC'nin IP adresi<small>örn. 192.168.0.10</small></td><td class="bos"></td><td class="not">Bağlantı sayfasına yazılır</td></tr>
+    <tr><td>Modbus TCP portu<small>genelde 502</small></td><td class="bos"></td><td class="not"></td></tr>
+    <tr><td>Birim no (unit ID)<small>genelde 1</small></td><td class="bos"></td><td class="not"></td></tr>
+    <tr><td>Bizim Mac'e verilecek IP ve alt ağ maskesi<small>örn. 192.168.0.50 · 255.255.255.0</small></td><td class="bos"></td><td class="not">4. adımda girilir</td></tr>
+    <tr><td>Adresler 0 mı 1 mi tabanlı?<small>40001 = protokol 0 mı?</small></td><td class="bos"></td><td class="not">Adres tabanı</td></tr>
+    <tr><td>32 bit değerlerin kelime sırası<small>yüksek kelime önce mi, düşük mü</small></td><td class="bos"></td><td class="not">ABCD / CDAB</td></tr>
+    <tr><td>Sıcaklık ölçeği<small>°C × 10 teyit (171 = 17,1 °C)</small></td><td class="bos"></td><td class="not"></td></tr>
+    <tr><td>En çok kaç Modbus bağlantısı?<small>bizim servis 1 bağlantı açar</small></td><td class="bos"></td><td class="not"></td></tr>
+    <tr><td>Watchdog ve uzaktan kontrol register'ları<small>SYS-OUT-HB, SYS-OUT-REQ karşılığı</small></td><td class="bos"></td><td class="not">Yazma için şart</td></tr>
+    <tr><td>Yazılabilir register'lar ve sınırları</td><td class="bos"></td><td class="not">min / max</td></tr>
+    <tr><td>Bağlantı koparsa PLC ne yapar?</td><td class="bos"></td><td class="not"></td></tr>
+    <tr><td>Sabit "imza" register'ı<small>örn. her zaman 4242 okunan bir adres</small></td><td class="bos"></td><td class="not">Adres kayması kontrolü</td></tr>
+    <tr><td>Üç PLC'nin görevleri<small>master hepsini toplar mı?</small></td><td class="bos"></td><td class="not"></td></tr>
+    <tr><td>Adres ve kart/kanal listesi<small>Excel olarak</small></td><td class="bos"></td><td class="not">Dosya alındı ☐</td></tr>
+  </table>
+  <div class="kutu uyari"><b class="bas">Neden önemli?</b>Adres tabanı veya kelime sırası yanlışsa değerler yine de "mantıklı" görünebilir: her prob komşusunun değerini gösterir. 7. adımdaki yoklama bunu yakalar; imza register'ı varsa servis yanlış haritayla yazmayı kendiliğinden engeller.</div>
+  <div class="alt"><span>AgriTonom × MAKOM · GOTONOM</span><span>3</span></div>
+</section>
+
+<!-- 4 · BAĞLANTI -->
+<section class="sayfa">
+  <div class="ust"><b>MAKOM PLC Saha Rehberi</b><span>3 · Bağlantı</span></div>
+  <h2>Adım adım: bağlantı</h2>
+  <div class="adim"><div class="n">4</div><div><h3>Mac'e PLC ağından IP verin</h3>
+    <p><span class="yol">Sistem Ayarları <i>›</i> Ağ <i>›</i> Ethernet <i>›</i> Ayrıntılar <i>›</i> TCP/IP</span></p>
+    <ul><li>IPv4'ü yapılandır: <b>Elle</b> · IP adresi ve alt ağ maskesi: formdaki değerler</li>
+      <li><b>Yönlendirici boş kalır</b>; internet Wi-Fi'dan gelmeye devam eder</li>
+      <li>Kontrol: Terminal'de <code>ping 192.168.0.10</code> (PLC IP'si) cevap vermeli</li></ul></div></div>
+  <div class="adim"><div class="n">5</div><div><h3>Servisi başlatın</h3>
+    <p><span class="yol">Finder <i>›</i> Dev <i>›</i> Projects <i>›</i> Makom <i>›</i> MAKOM-Saha-Baslat.command</span> dosyasına çift tıklayın.</p>
+    <ul><li>Terminal penceresi açılır ve açık kalmalıdır; panel tarayıcıda kendiliğinden açılır (<code>127.0.0.1:8080</code>)</li>
+      <li>Mac çalışırken uykuya geçmez. Durdurmak için Terminal'de <b>Ctrl + C</b></li>
+      <li>Servis <b>salt okunur</b> başlar; ilk açılışta "PLC bağlanamadı" görmek normaldir</li></ul></div></div>
+  <div class="adim"><div class="n">6</div><div><h3>PLC'yi panelden bağlayın</h3>
+    <p>Menüde <b>Bağlantı ve harita</b> → IP adresi, port ve birim no → <b>Bağlantıyı dene</b> → başarılıysa <b>Kaydet ve bağlan</b>.</p>
+    <div class="ekran"><img src="img/baglanti.png" alt="Bağlantı ve harita sayfası"></div>
+    <p class="ekran-not">Deneme başarısızsa eski ayar korunur; mesaj sorunu söyler (IP, port, birim no). Durum sütununda "Bağlı" ve tur süresi görünmeli.</p></div></div>
+  <div class="alt"><span>AgriTonom × MAKOM · GOTONOM</span><span>4</span></div>
+</section>
+
+<!-- 5 · DOĞRULAMA -->
+<section class="sayfa">
+  <div class="ust"><b>MAKOM PLC Saha Rehberi</b><span>4 · Adresler ve doğrulama</span></div>
+  <h2>Adım adım: adresler ve doğrulama</h2>
+  <div class="adim"><div class="n">7</div><div><h3>Bilinen bir değeri yoklayın</h3>
+    <p>Aynı sayfada <b>Adres yoklama</b>: alanı seçin, adresi yazın, <b>Oku</b>.</p>
+    <ul><li>PLC ekranında <b>17,1 °C</b> görünen sıcaklık ham <b>171</b> gelmeli → ölçek 0,1 doğru</li>
+      <li>Komşu adresin değeri geliyorsa adres tabanını 0 ↔ 1 değiştirin</li>
+      <li>32 bit sayaçta dört kelime sırasından anlamlı olanı bağlantı ayarında seçin</li></ul></div></div>
+  <div class="adim"><div class="n">8</div><div><h3>Adres listesini yükleyin</h3>
+    <ol><li>Excel'de hücreleri <b>başlık satırıyla birlikte</b> seçip kopyalayın</li>
+      <li><b>Yapıştır veya düzenle</b> → yapıştırın → <b>Kontrol et</b>: kaç sinyal, ne değişiyor, hangi satır hatalı</li>
+      <li>Hatalar düzelince <b>Yükle</b>. Eski harita yedeklenir, Yedekler'den geri alınabilir</li></ol>
+    <div class="kutu bilgi" style="margin:1mm 0">Kod sütunu bizim kodlarımızla (B1-IN-T1, R2-IN-O1, O05-IN-RH1…) eşleşirse alarmlar, reçeteler ve paneller doğrudan çalışır. PLC ekibinin adları farklıysa Excel'de yanına bizim kodlarla bir sütun ekleyin.</div>
+    <h3>Bizim kod yapısı</h3>
+    <p><b>ÜNİTE-YÖN-SİNYAL</b> · örnek: <code>B1-IN-T1</code> = Bunker 1, giriş, sıcaklık probu 1</p>
+    <table class="t"><tr><th>Parça</th><th>Değerler</th></tr>
+      <tr><td>Ünite</td><td>B1–B3 bunker · R1–R4 tünel · O01–O20 oda · S1 soğuk depo · SYS sistem</td></tr>
+      <tr><td>Yön</td><td>IN = PLC'den okunan · OUT = PLC'ye yazılan · PAR = ayar parametresi</td></tr>
+      <tr><td>Sinyal</td><td>T1–T8 sıcaklık · RH1 nem · O1 O₂ · C1 CO₂ · N1 NH₃ · P1 basınç · Q1 debi · S1 fan çalışıyor · F1 fan hızı · FLT arıza · AUTO pano otomatikte</td></tr></table>
+    <h3>Haritadaki sütunlar</h3>
+    <p style="font-size:9.6pt">Zorunlu: <b>kod, alan, adres, tip, ölçek</b>. İsteğe bağlı: açıklama, ofset, birim, yazma, min, max, geri bildirim, adım, grup, plc, kart/kanal. Alan: HR (4x), IR (3x), Coil (0x), DI (1x). Tip: BOOL, INT, UINT, DINT, UDINT, REAL. Bit adresi <code>40010.3</code> şeklinde yazılabilir.</p></div></div>
+  <div class="alt"><span>AgriTonom × MAKOM · GOTONOM</span><span>5</span></div>
+</section>
+
+<section class="sayfa">
+  <div class="ust"><b>MAKOM PLC Saha Rehberi</b><span>4 · Adresler ve doğrulama</span></div>
+  <h2>Adım adım: loop check</h2>
+  <p class="giris">Her sinyalin doğru adreste olduğunu sahada bir değişiklik yapıp ekranda görerek kanıtlayın. Ekran görüntüleri sahte PLC ile alınmış örneklerdir.</p>
+  <div class="adim"><div class="n">9</div><div><h3>Sinyalleri tek tek doğrulayın (loop check)</h3>
+    <p><b>Sinyaller</b> sayfasında önce <b>Referans al</b>; sonra sahada değiştirin ve <b>Referanstan sapan</b> süzgecine bakın.</p>
+    <div class="ekran"><img src="img/sinyaller.png" alt="Sinyaller sayfası"></div>
+    <table class="t" style="margin-top:2mm"><tr><th>Sahada</th><th>Beklenen</th></tr>
+      <tr><td>Probu elle ısıtın</td><td>Doğru T satırı sapar, değer yükselir</td></tr>
+      <tr><td>Fanı panodan çalıştırın</td><td>S1 = 1, hız ve güç gelir</td></tr>
+      <tr><td>Pano anahtarı Manuel</td><td>AUTO = 0</td></tr>
+      <tr><td>Prob kablosunu çıkarın</td><td>"Geçersiz" görünür (0 değil), Alarmlar'da "prob okunamıyor"</td></tr>
+      <tr><td>Damperi elle hareket ettirin</td><td>Konum geri bildirimi (FB) değişir</td></tr></table>
+    <div class="kutu uyari">Yanlış satır sapıyorsa adres kaymıştır: adres tabanını ya da Excel'deki satırı düzeltip haritayı yeniden yükleyin. Bulunan her düzeltmeyi forma not edin.</div></div></div>
+  <div class="alt"><span>AgriTonom × MAKOM · GOTONOM</span><span>6</span></div>
+</section>
+
+<!-- 6 · İZLEME VE SORUN GİDERME -->
+<section class="sayfa">
+  <div class="ust"><b>MAKOM PLC Saha Rehberi</b><span>5 · İzleme ve sorun giderme</span></div>
+  <h2>İzleme ve bulut</h2>
+  <div class="adim"><div class="n">10</div><div><h3>Genel bakış ve paneller</h3>
+    <p><b>Genel bakış</b>: dikkat isteyenler, bağlantı hattı, her ünite bir kart, PLC rafı. Kartlara tıklayınca Bunker, Tünel ve Oda panelleri canlı açılır.</p>
+    <div class="ekran"><img src="img/tesis.png" alt="Genel bakış sayfası"></div></div></div>
+  <div class="adim"><div class="n">11</div><div><h3>Bulutta kontrol</h3>
+    <p>Mac internete bağlıysa aynı veri <code>makom-tunel-production.up.railway.app</code> adresinde görünür; <b>ata</b> kullanıcısıyla giriş. Telefonda da açılır.</p></div></div>
+  <h3>Menüdeki sayfalar</h3>
+  <table class="t sik"><tr><th>Sayfa</th><th>Ne için</th></tr>
+    <tr><td>Genel bakış</td><td>Bütün tesis tek ekranda; dikkat isteyenler en üstte</td></tr>
+    <tr><td>Bunker · Tünel · Odalar</td><td>Operatör panelleri; PLC'den canlı değer</td></tr>
+    <tr><td>Alarmlar</td><td>Aktif alarmlar, onay, rafa kaldırma, geçmiş, kurallar</td></tr>
+    <tr><td>Ayarlar ve reçeteler</td><td>Ünite parametreleri ve programlar (bugün yalnız bakılır)</td></tr>
+    <tr><td>Sinyaller</td><td>Bütün sinyaller ham ve ölçekli; loop check burada</td></tr>
+    <tr><td>Bağlantı ve harita</td><td>PLC bağlantısı, adres yoklama, harita yükleme, değişiklik kaydı</td></tr></table>
+  <div class="alt"><span>AgriTonom × MAKOM · GOTONOM</span><span>7</span></div>
+</section>
+
+<section class="sayfa">
+  <div class="ust"><b>MAKOM PLC Saha Rehberi</b><span>6 · Sorun giderme ve kapanış</span></div>
+  <h2>Sorun giderme</h2>
+  <p class="giris">Bağlantı sayfası hatayı Türkçe ve nedeniyle yazar. En sık görülenler ve çözümleri:</p>
+  <table class="t">
+    <tr><th>Panelde görünen</th><th>Ne yapılır</th></tr>
+    <tr><td>Zaman aşımı / adrese ulaşılamıyor</td><td>Ethernet kablosu, Mac'in IP'si (4. adım) ve PLC IP'si; <code>ping</code> ile deneyin</td></tr>
+    <tr><td>Bağlantı reddedildi</td><td>Port yanlış ya da PLC'de Modbus TCP sunucusu kapalı</td></tr>
+    <tr><td>Bağlandı ama cevap yok</td><td>Birim no (unit ID) yanlış</td></tr>
+    <tr><td>PLC adresi reddetti</td><td>Adres tabanı ya da alan (HR/IR/Coil/DI) yanlış</td></tr>
+    <tr><td>Değerler 10 kat büyük</td><td>Ölçek sütunu eksik ya da 1</td></tr>
+    <tr><td>Saçma büyük sayılar</td><td>Kelime sırası ya da tip (INT, DINT, REAL) yanlış</td></tr>
+    <tr><td>"Veri güncel değil" bandı</td><td>Servis penceresi kapanmış ya da Dev diski çıkmış; başlatıcıyı yeniden açın</td></tr>
+  </table>
+  <div class="iki" style="margin-top:4mm">
+    <div class="kutu tehlike" style="margin:0"><b class="bas">Bugün yapılmayacaklar</b>Yazmayı açmak · PLC ağını internete bağlamak · Dev diskini çıkarmak · PLC ekibine sormadan kablo takmak</div>
+    <div class="kutu tamam" style="margin:0"><b class="bas">Dönüşte getirin</b>Doldurulmuş form · Excel adres ve kart/kanal listesi · alarm eşikleri ve reçete değerleri için MAKOM'un notları</div>
+  </div>
+  <h3 style="margin-top:7mm">Günün sonunda</h3>
+  <ul class="liste">
+    <li><div><b>Servisi açık bırakın ya da kapatın</b><small>Açık kalırsa bulut paneli canlı veri göstermeye devam eder. Kapatmak için Terminal'de Ctrl + C.</small></div></li>
+    <li><div><b>Haritanın son halini indirin</b><small>Bağlantı ve harita → Haritayı indir (CSV). Yedek olarak forma iliştirin.</small></div></li>
+    <li><div><b>Ofise dönünce Mac'in ethernet ayarını geri alın</b><small>TCP/IP → DHCP kullanılarak. Sahte PLC ile çalışmak için bağlantıyı 127.0.0.1 : 5020'ye döndürmeyi bana bırakın.</small></div></li>
+  </ul>
+  <div class="alt"><span>AgriTonom × MAKOM · GOTONOM</span><span>8</span></div>
+</section>
+</body>
+</html>
