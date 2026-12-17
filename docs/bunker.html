@@ -835,8 +835,9 @@ function render(){
   setT('cMid', pulse ? `${b.runDur} dk çalışma` : ''); setT('cEnd', pulse ? `${total} dk` : '');
   setT('cWhy', H ? '—' : b.live ? 'PLC programı · bilgisayar yazmıyor' : S.mode === 'pulse' ? (man ? 'Manuel' : b.why) : S.mode === 'cont' ? 'Dolum modu' : 'Boşaltma modu');
   setT('cRun', S.mode === 'pulse' ? `${b.runDur} dk / ${b.stop} dk` : '—'); setT('c7', String(b.at7));
-  $('manCtl').hidden = !man || !!b.live;
-  $('manOn').disabled = b.manualOn || b.onElapsed > 0;
+  $('manCtl').hidden = b.live ? !LIVE.yazma : !man;
+  $('manOn').disabled = b.live ? (b.running || LIVE.gonderiliyor) : (b.manualOn || b.onElapsed > 0);
+  if (b.live){ $('manOff').disabled = !!LIVE.gonderiliyor; if (!LIVE.mesaj) setT('manNote', LIVE.remote ? 'Komut saha bilgisayarı üzerinden PLC’ye gider; PLC 7 dk sınırını yine uygular.' : 'PLC uzaktan kontrolde değil: komut yazılır ama PLC uygulamaz. Önce sinyaller ekranından uzaktan kontrol isteyin.'); else setT('manNote', LIVE.mesaj); }
   // ratio of base-length cycles
   const last = b.cycles.slice(-48), pct = last.length ? last.filter(c => c === b.base).length/last.length : null;
   setT('rPct', H || pct == null ? '—' : `%${fmt(pct*100,0)}`); $('rPct').classList.toggle('low', !H && pct != null && pct < RATIO_TARGET);
@@ -916,8 +917,8 @@ $('s-stop').addEventListener('change', () => { const v = Math.round(num('s-stop'
   b.tgt[b.stage] = Object.assign({}, b.tgt[b.stage], {[id.slice(2)]: clamp(v, 30, 90)}); render();
 }));
 $('s-mode').addEventListener('change', e => { const b = B[sel]; b.mode = e.target.value; b.manualOn = false; b.fanOn = false; b.phaseLeft = b.stop; render(); });
-$('manOn').addEventListener('click', () => { const b = B[sel]; b.manualOn = true; render(); });
-$('manOff').addEventListener('click', () => { const b = B[sel]; b.manualOn = false; render(); });
+$('manOn').addEventListener('click', () => { if (LIVE) return fanKomut(true); const b = B[sel]; b.manualOn = true; render(); });
+$('manOff').addEventListener('click', () => { if (LIVE) return fanKomut(false); const b = B[sel]; b.manualOn = false; render(); });
 
 /* ---------- stages, bunker select, scenarios ---------- */
 $('stages').innerHTML = STG.map((st,i) => `<button type="button" class="stg" id="stg-${i}" data-i="${i}" title="Bu bunkeri ${st.name} etabından başlat"><span class="no">${i+1}</span><span class="bd"><span class="nm">${st.name}</span><span class="ln">${st.span}</span><span class="ln">${st.lines[0]}</span><span class="rs" id="rs-${i}"></span></span></button>`).join('');
@@ -973,7 +974,7 @@ let LIVE = null;
 function liveApply(a){
   const v = k => { const x = a.d[k]; return x && x[2] === 'iyi' ? x[0] : null; };
   const dth = LIVE.t ? clamp((a.t - LIVE.t)/3600000, 0, 0.01) : 0;
-  LIVE.t = a.t; LIVE.bag = a.baglanti.durum === 'bagli';
+  LIVE.t = a.t; LIVE.bag = a.baglanti.durum === 'bagli'; LIVE.remote = !!(a.d['SYS-IN-REMOTE'] && a.d['SYS-IN-REMOTE'][0] === 1);
   B.forEach(b => {
     const u = `B${b.i+1}`;
     b.t += dth;
@@ -997,10 +998,28 @@ function liveApply(a){
   });
   render();
 }
-function startLive(){
-  LIVE = { t:0, bag:false };
+async function yazKomut(kod, deger){
+  const r = await fetch('/api/yaz', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ kod, deger }) });
+  const j = await r.json().catch(() => ({ hata:`HTTP ${r.status}` }));
+  if (!r.ok) throw new Error(j.hata || `HTTP ${r.status}`);
+  return j;
+}
+// Fan çalıştır: önce hedef hız %100, sonra çalıştır isteği; durdur: yalnız istek 0. PLC uygulayıp uygulamadığını S1'den gösterir.
+async function fanKomut(calis){
+  const u = `B${sel+1}`;
+  LIVE.gonderiliyor = true; LIVE.mesaj = calis ? `${u} fanı için komut gönderiliyor…` : `${u} fanı durduruluyor…`; render();
+  try {
+    if (calis) await yazKomut(`${u}-OUT-F1`, 100);
+    await yazKomut(`${u}-OUT-S1`, calis ? 1 : 0);
+    LIVE.mesaj = `${u}: komut PLC’ye yazıldı (${new Date().toLocaleTimeString('tr-TR',{hour12:false})}). Fan durumu PLC’nin geri bildiriminden gösterilir.`;
+  } catch (e) { LIVE.mesaj = `${u}: komut gönderilemedi · ${e.message}`; }
+  LIVE.gonderiliyor = false; render();
+  clearTimeout(LIVE.mesajZ); LIVE.mesajZ = setTimeout(() => { LIVE.mesaj = ''; render(); }, 12000);
+}
+function startLive(j){
+  LIVE = { t:0, bag:false, yazma: !!(j.ayar && j.ayar.yazma), bulut: j.bulut === true, remote:false, mesaj:'', gonderiliyor:false };
   B.forEach(b => { b.stageStart = b.t; b.cycles = []; b.hist = []; b.rates = Array(NPROBE).fill(0); b.o2min = 99; b.onElapsed = 0; b.mode = 'auto'; b.manualOn = false; });
-  const dt = $('demoTag'); dt.textContent = 'CANLI · PLC'; dt.style.background = 'var(--ok)'; dt.style.color = '#fff';
+  const dt = $('demoTag'); dt.textContent = LIVE.bulut ? 'CANLI · BULUT' : 'CANLI · PLC'; dt.style.background = 'var(--ok)'; dt.style.color = '#fff';
   document.querySelector('.card.demo').hidden = true;
   ['scList','clearSc'].forEach(id => $(id).hidden = true);
   const hint = $('clearSc').previousElementSibling; if (hint) hint.textContent = 'Canlı modda arıza senaryosu verilmez; alarmlar PLC değerlerinden çıkar.';
@@ -1008,7 +1027,7 @@ function startLive(){
   es.addEventListener('degerler', e => liveApply(JSON.parse(e.data)));
   es.onerror = () => { LIVE.bag = false; render(); };
 }
-fetch('/api/durum', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(j => { if (j && j.servis === 'makom-edge') startLive(); }).catch(() => {});
+fetch('/api/durum', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(j => { if (j && j.servis === 'makom-edge') startLive(j); }).catch(() => {});
 
 /* ---------- boot ---------- */
 function tick(){ const d = new Date(); setT('clock', d.toLocaleTimeString('tr-TR',{hour12:false})); setT('dateLbl', d.toLocaleDateString('tr-TR')); }

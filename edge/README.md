@@ -37,6 +37,27 @@ node servis.js             # ikinci terminalde · http://127.0.0.1:8080/sinyalle
 
 **Servis varsayılan olarak hiçbir şey yazmaz.** Salt okunur modda PLC'ye tek bir bayt gitmez; yalnız okuma istekleri gider. Yazma (`YAZMA=acik`) gerçek PLC'de ancak PLC ekibi watchdog ve sınırları programa koyduktan, sinyaller tek tek doğrulandıktan ve operatör hazırken açılır (arayüz dokümanı Bölüm 9).
 
+## Bulut paneli: sahayı uzaktan izlemek ve komut vermek
+
+```
+saha bilgisayarı (servis.js) ──HTTPS, saniyede bir──▶ Railway (server.js) ◀── giriş yapmış panel
+```
+
+- Saha bilgisayarı buluta **kendisi bağlanır**; tesiste dışarıya port açılmaz, PLC internete hiç çıkmaz.
+- Her saniye PLC değerlerini gönderir ve buluttaki panelin kuyruğa koyduğu komutları alır (gecikme ~1 s).
+- Buluttan gelen komut sahada yerel komutla **aynı kapıdan** geçer: yazma kapalıysa, sinyal yazılabilir listede yoksa veya değer aralık dışındaysa reddedilir. 10 saniyeden eski komut uygulanmaz. PLC kendi sınırlarını ayrıca uygular.
+- İnternet koparsa sahada hiçbir şey değişmez; bulut paneli "Saha bilgisayarı bağlı değil" gösterir ve komut kabul etmez.
+- Bulutta `/giris` ile panel şifresiyle girilir. Giriş yapan kullanıcı `/sinyaller` ekranını ve bunker panelini canlı görür; girişsiz ziyaretçi eskisi gibi demo simülasyonunu görür.
+- Bunker panelinde "Fanı çalıştır / durdur" düğmeleri yalnız saha bilgisayarında yazma açıkken görünür. PLC uzaktan kontrolde değilse panel bunu söyler; uzaktan kontrol `/sinyaller` ekranından istenir.
+
+Bağlantı için saha bilgisayarında `edge/ayarlar.yerel.json` gerekir (git'e girmez):
+
+```json
+{ "bulut_adres": "https://makom-tunel-production.up.railway.app", "edge_token": "…" }
+```
+
+Railway'de aynı değer `EDGE_TOKEN`, panel şifresi `PANEL_SIFRE` ortam değişkenidir. İkisi tanımlı değilse bulut sunucusu canlı bağlantıyı kapatır ve yalnız demo sayfalarını sunar.
+
 ## Adres listesi gelince
 
 1. `adres-haritasi.csv` dosyasını Excel'de açın. Kod ve açıklama kalsın; **adres**, **tip** ve **ölçek** sütunlarını PLC ekibinin listesine göre düzeltin, **kart_kanal** sütununu doldurun.
@@ -80,7 +101,7 @@ Okunan değerler dakikada bir `kayit/degerler-GÜN.jsonl`, olaylar `kayit/olayla
 
 ## Henüz yok
 
-- Tarif ve çevrim motoru: bunker paneli canlı modda ölçümleri gösterir, fan kararını PLC'nin kendi programı verir.
+- Tarif ve çevrim motoru: bunker paneli canlı modda ölçümleri gösterir, fan kararını PLC'nin kendi programı verir. Paneldeki proses ayarları (çalışma/durma süresi, hedef sıcaklık) henüz PLC'ye gitmiyor; PLC programı bu parametreleri Modbus'tan açarsa doğrudan yazılabilir.
 - Tünel ve oda panellerinin canlı modu (sinyaller okunuyor, `/sinyaller` ekranında görünüyor).
 - Buluta gönderim ve uzun süreli veritabanı; şimdilik dosyaya kayıt.
-- Panelde kullanıcı girişi ve yetki.
+- Kişi bazında kullanıcı ve yetki: bulutta tek bir panel şifresi var.

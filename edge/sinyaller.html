@@ -104,7 +104,10 @@ const ham = (h, s) => h == null ? '—' : s.birim === 'bit' ? (h >>> 0).toString
 const saat = t => new Date(t).toLocaleTimeString('tr-TR', { hour12:false });
 
 async function yukle() {
-  durum = await (await fetch('/api/durum')).json();
+  const r = await fetch('/api/durum', { cache:'no-store' });
+  if (r.status === 401) { location.href = '/giris?sonra=/sinyaller'; return; }
+  durum = await r.json();
+  document.querySelector('header h1').textContent = durum.bulut === true ? 'MAKOM · Canlı sinyaller · bulut' : 'MAKOM · Canlı sinyaller · saha';
   kur(); guncelle(durum);
   $('olaylar').innerHTML = ''; durum.olaylar.slice().reverse().forEach(olayEkle);
 }
@@ -159,7 +162,7 @@ function guncelle(a) {
   }
   // başlık
   const b = a.baglanti, ay = durum.ayar;
-  chip('cBag', b.durum === 'bagli' ? 'ok' : 'bad', b.durum === 'bagli' ? `Bağlı · ${ay.plc.host}` : b.durum === 'bekliyor' ? 'Bekleniyor' : `Yok · ${ay.plc.host}`);
+  chip('cBag', b.durum === 'bagli' ? 'ok' : 'bad', b.durum === 'bagli' ? `Bağlı · ${ay.plc.host}` : b.durum === 'edge-yok' ? 'Saha bilgisayarı bağlı değil' : b.durum === 'bekliyor' ? 'Bekleniyor' : `Yok · ${ay.plc.host}`);
   const hb = a.d['SYS-IN-HB'], safe = a.d['SYS-IN-SAFE'], rem = a.d['SYS-IN-REMOTE'];
   if (!hb || hb[2] !== 'iyi') chip('cWd', 'warn', 'PLC sayacı okunmuyor');
   else if (safe && safe[0] && !ay.yazma) chip('cWd', '', `Sayaç ${hb[0]} · PLC kendi programında`);
@@ -168,8 +171,10 @@ function guncelle(a) {
   const H = durum.harita;
   chip('cHar', H.hatalar.length ? 'bad' : '', `${H.sinyaller.length} sinyal · ${saat(H.yuklendi)}${H.hatalar.length ? ` · ${H.hatalar.length} hata` : ''}`);
   const sorun = [...satirlar.values()].filter(r => r.kalite && r.kalite !== 'iyi').length;
-  $('bilgi').innerHTML = `<dt>PLC</dt><dd>${ay.plc.host}:${ay.plc.port} · birim ${ay.plc.birim_no}</dd><dt>Durum</dt><dd>${{ bagli:'Bağlı', baglanamadi:'Bağlanamadı', koptu:'Koptu', bekliyor:'Bekleniyor' }[b.durum] || b.durum}${b.hata ? ' · ' + esc(b.hata) : ''}</dd>`
-    + `<dt>Son okuma</dt><dd>${b.sonTur ? saat(b.sonTur) : '—'} · ${b.turMs ?? '—'} ms · ${H.istek} istek</dd><dt>Adres tabanı</dt><dd>${ay.adres_tabani} · ${ay.kelime_sirasi}</dd><dt>Sorunlu sinyal</dt><dd>${sorun}</dd><dt>Harita</dt><dd>${esc(H.dosya)}</dd>`;
+  $('bilgi').innerHTML = `<dt>PLC</dt><dd>${ay.plc.host}:${ay.plc.port} · birim ${ay.plc.birim_no}</dd><dt>Durum</dt><dd>${{ bagli:'Bağlı', baglanamadi:'Bağlanamadı', koptu:'Koptu', bekliyor:'Bekleniyor', 'edge-yok':'Saha bilgisayarı bağlı değil' }[b.durum] || b.durum}${b.hata ? ' · ' + esc(b.hata) : ''}</dd>`
+    + `<dt>Son okuma</dt><dd>${b.sonTur ? saat(b.sonTur) : '—'} · ${b.turMs ?? '—'} ms · ${H.istek} istek</dd><dt>Adres tabanı</dt><dd>${ay.adres_tabani} · ${ay.kelime_sirasi}</dd><dt>Sorunlu sinyal</dt><dd>${sorun}</dd><dt>Harita</dt><dd>${esc(H.dosya)}</dd>`
+    + (durum.bulut === true ? `<dt>Kaynak</dt><dd>Bulut · saha bilgisayarı üzerinden</dd>`
+      : durum.bulutBag ? `<dt>Bulut</dt><dd>${durum.bulutBag.durum === 'bagli' ? 'Bağlı' : durum.bulutBag.durum === 'kapali' ? 'Kapalı (ayarlar.yerel.json yok)' : 'Ulaşılamıyor'}${durum.bulutBag.adres ? ' · ' + esc(durum.bulutBag.adres) : ''}</dd>` : '');
   if ($('sorunlu').checked) filtrele();
 }
 function chip(id, cls, txt) { const c = $(id); c.className = 'chip ' + cls; c.querySelector('b').textContent = txt; }

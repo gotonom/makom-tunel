@@ -24,6 +24,11 @@ const HARITA = path.resolve(DIZIN, ayar.harita);
 const DOCS = path.join(DIZIN, '..', 'docs');
 const KAYIT = path.join(DIZIN, 'kayit');
 const yuksekOnce = ayar.kelime_sirasi !== 'dusuk-once';
+// Gizli değerler git'e girmeyen ayarlar.yerel.json dosyasında ya da ortam değişkeninde durur.
+let yerel = {};
+try { yerel = JSON.parse(fs.readFileSync(path.join(DIZIN, 'ayarlar.yerel.json'), 'utf8')); } catch (e) { /* dosya yoksa bulut bağlantısı kapalı */ }
+const BULUT = (env.BULUT_ADRES ?? yerel.bulut_adres ?? (ayar.bulut && ayar.bulut.adres) ?? '').replace(/\/$/, '');
+const EDGE_TOKEN = env.EDGE_TOKEN || yerel.edge_token || '';
 
 /* ---------- olay günlüğü ---------- */
 const olaylar = [];
@@ -34,7 +39,9 @@ function olay(tur, mesaj) {
   console.log(`${new Date(t).toLocaleTimeString('tr-TR')} [${tur}] ${mesaj}`);
   try { fs.mkdirSync(KAYIT, { recursive: true }); fs.appendFileSync(path.join(KAYIT, `olaylar-${gun(t)}.log`), `${new Date(t).toISOString()} [${tur}] ${mesaj}\n`); } catch (e) { /* kayıt yazılamazsa servis durmaz */ }
   yayinla('olay', { t, tur, mesaj });
+  bulutOlaylar.push({ t, tur, mesaj }); if (bulutOlaylar.length > 200) bulutOlaylar.shift();
 }
+const bulutOlaylar = [];
 function gun(t) { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
 /* ---------- harita ---------- */
@@ -178,7 +185,7 @@ async function yaz(s, deger) {
   });
 }
 
-async function kullaniciYazar(kod, deger) {
+async function kullaniciYazar(kod, deger, kaynak = 'yerel') {
   if (!ayar.yazma) return [403, { hata: 'Yazma kapalı: servis salt okunur modda. Açmak için ayarlar.json "yazma": true veya YAZMA=acik.' }];
   const s = harita.kodlar.get(kod);
   if (!s) return [404, { hata: `${kod} haritada yok` }];
@@ -192,7 +199,7 @@ async function kullaniciYazar(kod, deger) {
   catch (e) { olay('hata', `${kod} ← ${v} yazılamadı: ${e.message}`); yazmalar.set(kod, { istenen: v, zaman: Date.now(), durum: 'hata', mesaj: e.message }); return [502, { hata: e.message }]; }
   sonYazilan.set(kod, v);
   yazmalar.set(kod, { istenen: v, zaman: Date.now(), durum: s.geri ? 'bekliyor' : 'yazildi', mesaj: '' });
-  olay('yazma', `${kod} ← ${v}${s.birim ? ' ' + s.birim : ''}`);
+  olay('yazma', `${kod} ← ${v}${s.birim ? ' ' + s.birim : ''}${kaynak === 'bulut' ? ' (bulut paneli)' : ''}`);
   return [200, { tamam: true }];
 }
 
@@ -222,7 +229,7 @@ setInterval(async () => {
   try { await yaz(s, hb); } catch (e) { /* bir sonraki saniye tekrar */ }
 }, 1000);
 
-async function uzaktanIste(iste) {
+async function uzaktanIste(iste, kaynak = 'yerel') {
   if (!ayar.yazma) return [403, { hata: 'Yazma kapalı: servis salt okunur modda.' }];
   const s = harita.kodlar.get('SYS-OUT-REQ');
   if (!s) return [404, { hata: 'SYS-OUT-REQ haritada yok' }];
@@ -232,7 +239,7 @@ async function uzaktanIste(iste) {
     if (iste) { await yaz(s, 0); await new Promise(r => setTimeout(r, 1500)); }
     await yaz(s, iste ? 1 : 0);
   } catch (e) { return [502, { hata: e.message }]; }
-  olay('yazma', iste ? 'Uzaktan kontrol istendi (SYS-OUT-REQ = 1), operatör onayıyla' : 'Uzaktan kontrol bırakıldı (SYS-OUT-REQ = 0)');
+  olay('yazma', (iste ? 'Uzaktan kontrol istendi (SYS-OUT-REQ = 1), operatör onayıyla' : 'Uzaktan kontrol bırakıldı (SYS-OUT-REQ = 0)') + (kaynak === 'bulut' ? ' · bulut paneli' : ''));
   return [200, { tamam: true }];
 }
 
@@ -244,6 +251,51 @@ setInterval(() => {
   try { fs.mkdirSync(KAYIT, { recursive: true }); fs.appendFileSync(path.join(KAYIT, `degerler-${gun(Date.now())}.jsonl`), JSON.stringify({ t: new Date().toISOString(), d }) + '\n'); }
   catch (e) { olay('hata', `Kayıt yazılamadı: ${e.message}`); }
 }, (ayar.kayit_araligi_s || 60) * 1000);
+
+/* ---------- bulut bağlantısı ----------
+   Saha bilgisayarı buluta kendisi bağlanır (tesise dışarıdan port açılmaz). Her saniye değerleri gönderir,
+   buluttaki panelin kuyruğa koyduğu komutları alır. Komutlar burada, yerel panelden gelenlerle aynı kapıdan
+   geçer: yazma kapalıysa, sinyal listede yoksa veya değer aralık dışındaysa reddedilir. 10 saniyeden eski
+   komut uygulanmaz. */
+const bulut = { durum: BULUT && EDGE_TOKEN ? 'bekliyor' : 'kapali', hata: '', son: 0 };
+const bulutSonuclar = [];
+let haritaGonder = true, senkteMi = false, hemenSenk = false;
+
+async function komutCalistir(k) {
+  let sonuc;
+  if (!(k.yas_ms < 10000)) sonuc = [410, { hata: 'Komut 10 saniyeden eski; uygulanmadı' }];
+  else if (k.tur === 'yaz') sonuc = await kullaniciYazar(String(k.kod || ''), k.deger, 'bulut');
+  else if (k.tur === 'uzaktan') sonuc = await uzaktanIste(!!k.iste, 'bulut');
+  else sonuc = [400, { hata: `Bilinmeyen komut: ${k.tur}` }];
+  if (sonuc[0] >= 400) olay('uyari', `Buluttan gelen komut reddedildi (${k.tur} ${k.kod || ''}): ${sonuc[1].hata}`);
+  bulutSonuclar.push({ id: k.id, kod: sonuc[0], yanit: sonuc[1] });
+  hemenSenk = true;
+}
+
+async function senk() {
+  if (senkteMi) return; senkteMi = true;
+  const olaylarGiden = bulutOlaylar.splice(0), sonuclarGiden = bulutSonuclar.splice(0);
+  try {
+    const td = tamDurum();
+    const govde = { ayar: td.ayar, anlik: anlikDurum(), olaylar: olaylarGiden, sonuclar: sonuclarGiden, haritaSurum: harita.yuklendi };
+    if (haritaGonder) govde.harita = td.harita;
+    const r = await fetch(`${BULUT}/api/edge/senk`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${EDGE_TOKEN}` }, body: JSON.stringify(govde), signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}${r.status === 401 ? ' (EDGE_TOKEN yanlış)' : ''}`);
+    const j = await r.json();
+    haritaGonder = !!j.haritaIste;
+    if (bulut.durum !== 'bagli') olay('bilgi', `Buluta bağlanıldı: ${BULUT}`);
+    bulut.durum = 'bagli'; bulut.hata = ''; bulut.son = Date.now();
+    for (const k of j.komutlar || []) komutCalistir(k);
+  } catch (e) {
+    bulutOlaylar.unshift(...olaylarGiden); bulutSonuclar.unshift(...sonuclarGiden);
+    if (bulutOlaylar.length > 200) bulutOlaylar.splice(0, bulutOlaylar.length - 200);
+    if (bulut.durum !== 'hata' || bulut.hata !== e.message) { bulut.durum = 'hata'; bulut.hata = e.message; olay('hata', `Buluta ulaşılamadı: ${e.message} · kontrol sahada sürüyor`); }
+    haritaGonder = true;
+  } finally { senkteMi = false; }
+}
+if (BULUT && EDGE_TOKEN) {
+  (function bulutDongu() { senk().finally(() => { const h = hemenSenk; hemenSenk = false; setTimeout(bulutDongu, h ? 50 : 1000); }); })();
+}
 
 /* ---------- HTTP: paneller, /sinyaller, API ---------- */
 function anlikDurum() {
@@ -258,6 +310,7 @@ function tamDurum() {
     harita: { dosya: path.basename(HARITA), yuklendi: harita.yuklendi, hatalar: harita.hatalar, istek: harita.bloklar.length,
       sinyaller: harita.sinyaller.map(s => ({ kod: s.kod, aciklama: s.aciklama, alan: s.alan, adres: s.adres, protokol: s.protokol, tip: s.tip, olcek: s.olcek, birim: s.birim, yazma: s.yazma, min: s.min, max: s.max, geri: s.geri, kart: s.kart })) },
     olaylar: olaylar.slice(0, 50),
+    bulutBag: { adres: BULUT, durum: bulut.durum, hata: bulut.hata, son: bulut.son },
     ...anlikDurum(),
   };
 }
