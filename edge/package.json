@@ -1,0 +1,13 @@
+{
+  "name": "makom-edge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MAKOM endüstriyel bilgisayar servisi: PLC ile Modbus TCP haberleşmesi, canlı sinyal ekranı ve sahte PLC — created by GOTONOM",
+  "scripts": {
+    "servis": "node servis.js",
+    "sahte-plc": "node sahte-plc.js",
+    "sablon": "node sablon-uret.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": { "modbus-serial": "8.0.25" }
+}

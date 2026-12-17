@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAKOM · Canlı sinyaller</title>
+<style>
+:root{--navy:#0a2463;--ink:#14213d;--mut:#5b6478;--line:#e1e5ee;--bg:#f5f7fb;--ok:#1b7f4b;--warn:#b26a00;--crit:#c0262d;--flash:#fff3b0}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+header h1{font-size:17px;margin:0 12px 0 0;font-weight:650}
+.chip{display:flex;flex-direction:column;gap:1px;padding:6px 12px;border-radius:8px;background:rgba(255,255,255,.1);min-width:140px}
+.chip small{font-size:11px;opacity:.75;text-transform:uppercase;letter-spacing:.04em}
+.chip b{font-size:14px;font-weight:600}
+.chip.ok{background:rgba(27,127,75,.55)}.chip.bad{background:rgba(192,38,45,.75)}.chip.warn{background:rgba(178,106,0,.7)}
+main{padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+@media (max-width:1100px){main{grid-template-columns:1fr}}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.bar input[type=search],.bar select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:#fff}
+.bar input[type=search]{width:260px}
+.bar label{display:flex;gap:6px;align-items:center;color:var(--mut)}
+.bar .say{margin-left:auto;color:var(--mut)}
+.box{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.err{background:#fff4f4;border:1px solid #f1c4c6;color:var(--crit);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.err ul{margin:6px 0 0;padding-left:18px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:#eef1f7;text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:7px 10px;border-bottom:1px solid var(--line);z-index:1}
+td{padding:5px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.grp td{background:#f7f8fb;font-weight:650;color:var(--navy);padding-top:10px}
+td.kod{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;white-space:nowrap}
+td.ac{color:var(--mut);max-width:300px}
+td.num{text-align:right;white-space:nowrap}
+td.deg{font-weight:650}
+td.kal span{font-size:11.5px;padding:2px 7px;border-radius:10px;white-space:nowrap}
+.k-iyi{background:#e3f4ea;color:var(--ok)}.k-gecersiz,.k-adres-yok{background:#fde7e8;color:var(--crit)}.k-okunamadi,.k-baglanti-yok{background:#fff1dc;color:var(--warn)}.k-yok{background:#eef1f7;color:var(--mut)}
+tr.flash td{animation:fl 1.6s ease-out}
+@keyframes fl{0%{background:var(--flash)}100%{background:transparent}}
+td.yz{white-space:nowrap}
+td.yz input{width:70px;font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px}
+td.yz button,.btn{font:inherit;padding:4px 10px;border:1px solid var(--navy);background:var(--navy);color:#fff;border-radius:6px;cursor:pointer}
+.btn.ghost{background:#fff;color:var(--navy)}
+td.yz em{font-style:normal;font-size:12px;margin-left:6px}
+.y-uygulandi{color:var(--ok)}.y-farkli,.y-hata{color:var(--crit)}.y-bekliyor{color:var(--warn)}
+aside h2{font-size:14px;margin:0 0 8px;color:var(--navy)}
+aside .box{padding:12px 14px;margin-bottom:14px}
+#olaylar{list-style:none;margin:0;padding:0;max-height:60vh;overflow:auto;font-size:12.5px}
+#olaylar li{padding:5px 0;border-bottom:1px solid var(--line)}
+#olaylar time{color:var(--mut);margin-right:6px;font-variant-numeric:tabular-nums}
+#olaylar .hata{color:var(--crit)}#olaylar .uyari{color:var(--warn)}#olaylar .yazma{color:var(--navy);font-weight:600}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px}dt{color:var(--mut)}dd{margin:0}
+.ipucu{font-size:12.5px;color:var(--mut);margin:8px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>MAKOM · Canlı sinyaller</h1>
+  <div class="chip" id="cBag"><small>PLC bağlantısı</small><b>—</b></div>
+  <div class="chip" id="cWd"><small>PLC watchdog</small><b>—</b></div>
+  <div class="chip" id="cMod"><small>Mod</small><b>—</b></div>
+  <div class="chip" id="cHar"><small>Adres haritası</small><b>—</b></div>
+</header>
+<main>
+  <section>
+    <div id="hatalar" class="err" hidden></div>
+    <div class="bar">
+      <input type="search" id="ara" placeholder="Kod veya açıklama ara (ör. B1-IN-T, NH₃)">
+      <select id="unite"><option value="">Bütün üniteler</option></select>
+      <label><input type="checkbox" id="sorunlu"> Yalnız sorunlu</label>
+      <label><input type="checkbox" id="yazilir"> Yalnız yazılabilir</label>
+      <span class="say" id="say"></span>
+    </div>
+    <div class="box"><table>
+      <thead><tr><th>Kod</th><th>Açıklama</th><th>Alan</th><th class="num">Adres</th><th class="num">Ham</th><th class="num">Değer</th><th>Kalite</th><th>Kart / kanal</th><th id="thYaz" hidden>Hedef yaz</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table></div>
+  </section>
+  <aside>
+    <div class="box">
+      <h2>Bağlantı</h2>
+      <dl id="bilgi"></dl>
+      <div id="uzaktan" hidden style="margin-top:10px;display:flex;gap:8px">
+        <button class="btn" id="uIste">Uzaktan kontrol iste</button><button class="btn ghost" id="uBirak">Bırak</button>
+      </div>
+      <p class="ipucu">Satır sarı yanıp sönerse PLC'den gelen ham değer değişmiştir. Sahada sensörü ısıtıp, fanı çalıştırıp doğru satırın yanıp söndüğüne bakın.</p>
+    </div>
+    <div class="box"><h2>Olaylar</h2><ul id="olaylar"></ul></div>
+  </aside>
+</main>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const ALAN = { coil:'Coil', di:'Discrete Input', ir:'Input Register', hr:'Holding Register' };
+const KAL = { iyi:'İyi', gecersiz:'Geçersiz (−32768)', 'adres-yok':'PLC adresi reddetti', okunamadi:'Okunamadı', 'baglanti-yok':'Bağlantı yok', yok:'Henüz okunmadı' };
+let durum = null, satirlar = new Map(), son = null;
+
+const fmt = (v, s) => {
+  if (v == null) return '—';
+  if (s.tip === 'bool') return v ? '1 · evet' : '0';
+  const ondalik = Math.abs(s.olcek) < 1 ? Math.round(-Math.log10(Math.abs(s.olcek))) : 0;
+  return v.toLocaleString('tr-TR', { minimumFractionDigits: ondalik, maximumFractionDigits: ondalik }) + (s.birim && s.birim !== 'bit' ? ' ' + s.birim : '');
+};
+const ham = (h, s) => h == null ? '—' : s.birim === 'bit' ? (h >>> 0).toString(2).padStart(16, '0').replace(/(\d{4})(?=\d)/g, '$1 ') : String(h);
+const saat = t => new Date(t).toLocaleTimeString('tr-TR', { hour12:false });
+
+async function yukle() {
+  durum = await (await fetch('/api/durum')).json();
+  kur(); guncelle(durum);
+  $('olaylar').innerHTML = ''; durum.olaylar.slice().reverse().forEach(olayEkle);
+}
+
+function kur() {
+  const H = durum.harita, yz = durum.ayar.yazma;
+  $('thYaz').hidden = !yz;
+  const h = $('hatalar');
+  h.hidden = !H.hatalar.length;
+  h.innerHTML = H.hatalar.length ? `<b>${H.dosya}: ${H.hatalar.length} satır okunamadı, atlandı</b><ul>${H.hatalar.slice(0, 30).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  const uniteler = [...new Set(H.sinyaller.map(s => s.kod.split('-')[0]))];
+  const secili = $('unite').value;
+  $('unite').innerHTML = '<option value="">Bütün üniteler</option>' + uniteler.map(u => `<option${u === secili ? ' selected' : ''}>${u}</option>`).join('');
+  const tb = $('tb'); tb.innerHTML = ''; satirlar = new Map();
+  let grup = null;
+  for (const s of H.sinyaller) {
+    const u = s.kod.split('-')[0];
+    if (u !== grup) { grup = u; const g = document.createElement('tr'); g.className = 'grp'; g.dataset.u = u; g.innerHTML = `<td colspan="9">${u}</td>`; tb.appendChild(g); }
+    const tr = document.createElement('tr'); tr.dataset.u = u; tr.dataset.ara = (s.kod + ' ' + s.aciklama).toLocaleLowerCase('tr');
+    const yazilir = s.yazma === 'evet';
+    tr.innerHTML = `<td class="kod">${esc(s.kod)}</td><td class="ac">${esc(s.aciklama)}</td><td>${ALAN[s.alan]}</td><td class="num">${s.adres}</td><td class="num h">—</td><td class="num deg">—</td><td class="kal"><span class="k-yok">${KAL.yok}</span></td><td>${esc(s.kart || '')}</td>`
+      + (yz ? `<td class="yz">${yazilir ? `<input inputmode="decimal" aria-label="${esc(s.kod)} hedef" placeholder="${s.min ?? ''}–${s.max ?? ''}"><button>Yaz</button><em></em>` : ''}</td>` : '');
+    if (yz && yazilir) {
+      const inp = tr.querySelector('input'), em = tr.querySelector('em');
+      const gonder = async () => {
+        em.className = 'y-bekliyor'; em.textContent = 'yazılıyor…';
+        const r = await fetch('/api/yaz', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ kod: s.kod, deger: Number(inp.value.replace(',', '.')) }) });
+        const j = await r.json(); em.className = r.ok ? 'y-bekliyor' : 'y-hata'; em.textContent = r.ok ? (j.atlandi ? j.mesaj : 'yazıldı') : j.hata;
+      };
+      tr.querySelector('button').onclick = gonder; inp.onkeydown = e => { if (e.key === 'Enter') gonder(); };
+    }
+    tb.appendChild(tr);
+    satirlar.set(s.kod, { s, tr, h: tr.querySelector('.h'), d: tr.querySelector('.deg'), k: tr.querySelector('.kal span'), em: tr.querySelector('em'), sonDegisti: 0 });
+  }
+  $('uzaktan').hidden = !yz;
+  if (yz) $('uzaktan').style.display = 'flex'; else $('uzaktan').style.display = 'none';
+  filtrele();
+}
+
+function guncelle(a) {
+  son = a;
+  for (const [kod, r] of satirlar) {
+    const v = a.d[kod];
+    if (!v) continue;
+    const [deger, h, kalite, degisti, hata] = v;
+    r.h.textContent = ham(h, r.s); r.d.textContent = fmt(deger, r.s);
+    r.k.className = 'k-' + kalite; r.k.textContent = KAL[kalite] || kalite; r.k.title = hata || '';
+    r.kalite = kalite;
+    if (degisti && degisti !== r.sonDegisti) { if (r.sonDegisti) { r.tr.classList.remove('flash'); void r.tr.offsetWidth; r.tr.classList.add('flash'); } r.sonDegisti = degisti; }
+    const y = a.yazmalar && a.yazmalar[kod];
+    if (r.em && y) { r.em.className = 'y-' + y.durum; r.em.textContent = { bekliyor:`${y.istenen} yazıldı, PLC onayı bekleniyor`, uygulandi:`${y.istenen} · PLC uyguluyor`, farkli:`${y.istenen} istendi · ${y.mesaj}`, hata:y.mesaj, yazildi:`${y.istenen} yazıldı` }[y.durum] || ''; }
+  }
+  // başlık
+  const b = a.baglanti, ay = durum.ayar;
+  chip('cBag', b.durum === 'bagli' ? 'ok' : 'bad', b.durum === 'bagli' ? `Bağlı · ${ay.plc.host}` : b.durum === 'bekliyor' ? 'Bekleniyor' : `Yok · ${ay.plc.host}`);
+  const hb = a.d['SYS-IN-HB'], safe = a.d['SYS-IN-SAFE'], rem = a.d['SYS-IN-REMOTE'];
+  if (!hb || hb[2] !== 'iyi') chip('cWd', 'warn', 'PLC sayacı okunmuyor');
+  else if (safe && safe[0] && !ay.yazma) chip('cWd', '', `Sayaç ${hb[0]} · PLC kendi programında`);
+  else chip('cWd', safe && safe[0] ? 'warn' : rem && rem[0] ? 'ok' : '', `Sayaç ${hb[0]} · ${safe && safe[0] ? 'GÜVENLİ MOD' : rem && rem[0] ? 'UZAKTAN KONTROL' : 'yerel program'}`);
+  chip('cMod', ay.yazma ? 'warn' : 'ok', ay.yazma ? 'YAZMA AÇIK' : 'Salt okunur');
+  const H = durum.harita;
+  chip('cHar', H.hatalar.length ? 'bad' : '', `${H.sinyaller.length} sinyal · ${saat(H.yuklendi)}${H.hatalar.length ? ` · ${H.hatalar.length} hata` : ''}`);
+  const sorun = [...satirlar.values()].filter(r => r.kalite && r.kalite !== 'iyi').length;
+  $('bilgi').innerHTML = `<dt>PLC</dt><dd>${ay.plc.host}:${ay.plc.port} · birim ${ay.plc.birim_no}</dd><dt>Durum</dt><dd>${{ bagli:'Bağlı', baglanamadi:'Bağlanamadı', koptu:'Koptu', bekliyor:'Bekleniyor' }[b.durum] || b.durum}${b.hata ? ' · ' + esc(b.hata) : ''}</dd>`
+    + `<dt>Son okuma</dt><dd>${b.sonTur ? saat(b.sonTur) : '—'} · ${b.turMs ?? '—'} ms · ${H.istek} istek</dd><dt>Adres tabanı</dt><dd>${ay.adres_tabani} · ${ay.kelime_sirasi}</dd><dt>Sorunlu sinyal</dt><dd>${sorun}</dd><dt>Harita</dt><dd>${esc(H.dosya)}</dd>`;
+  if ($('sorunlu').checked) filtrele();
+}
+function chip(id, cls, txt) { const c = $(id); c.className = 'chip ' + cls; c.querySelector('b').textContent = txt; }
+
+function filtrele() {
+  const q = $('ara').value.trim().toLocaleLowerCase('tr'), u = $('unite').value, so = $('sorunlu').checked, yo = $('yazilir').checked;
+  let n = 0; const gorunen = new Set();
+  for (const r of satirlar.values()) {
+    const g = (!q || r.tr.dataset.ara.includes(q)) && (!u || r.tr.dataset.u === u) && (!so || (r.kalite && r.kalite !== 'iyi')) && (!yo || r.s.yazma === 'evet');
+    r.tr.hidden = !g; if (g) { n++; gorunen.add(r.tr.dataset.u); }
+  }
+  document.querySelectorAll('tr.grp').forEach(g => g.hidden = !gorunen.has(g.dataset.u));
+  $('say').textContent = `${n} / ${satirlar.size} sinyal`;
+}
+['ara', 'unite', 'sorunlu', 'yazilir'].forEach(id => $(id).addEventListener('input', filtrele));
+
+function olayEkle(o) {
+  const li = document.createElement('li'); li.className = o.tur;
+  li.innerHTML = `<time>${saat(o.t)}</time>${esc(o.mesaj)}`;
+  $('olaylar').prepend(li);
+  while ($('olaylar').children.length > 200) $('olaylar').lastChild.remove();
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]); }
+
+async function uzaktan(iste) {
+  if (iste && !confirm('PLC\'den uzaktan kontrol istenecek. Panodaki anahtarı Otomatik olan ünitelerde PLC bilgisayarın hedeflerini uygulamaya başlar. Onaylıyor musunuz?')) return;
+  const r = await fetch('/api/uzaktan', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ iste }) });
+  if (!r.ok) alert((await r.json()).hata);
+}
+$('uIste').onclick = () => uzaktan(true); $('uBirak').onclick = () => uzaktan(false);
+
+const es = new EventSource('/api/akis');
+es.addEventListener('degerler', e => { if (durum) guncelle(JSON.parse(e.data)); });
+es.addEventListener('harita', () => yukle());
+es.addEventListener('olay', e => olayEkle(JSON.parse(e.data)));
+es.onerror = () => chip('cBag', 'bad', 'Servise ulaşılamıyor');
+yukle();
+})();
+</script>
+</body>
+</html>

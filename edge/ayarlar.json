@@ -1,0 +1,12 @@
+{
+  "plc": { "host": "127.0.0.1", "port": 5020, "birim_no": 1 },
+  "adres_tabani": 0,
+  "kelime_sirasi": "yuksek-once",
+  "okuma_araligi_ms": 1000,
+  "zaman_asimi_ms": 800,
+  "yazma": false,
+  "tek_register_yazma": "fc6",
+  "http_port": 8080,
+  "harita": "adres-haritasi.csv",
+  "kayit_araligi_s": 60
+}

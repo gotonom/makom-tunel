@@ -691,7 +691,7 @@ function collectAlarms(b){
   if (b.sc.power) add('power','crit','ŞEBEKE KESİNTİSİ: fan enerjisiz','PLC ve sensörler UPS ile çalışıyor · çevrim enerji gelince kaldığı yerden devam eder');
   else if (b.sc.fan && S.mode !== 'stop') add('fan','crit','FAN ARIZASI: invertör trip, fan çalışmıyor','Bakım ekibine bildirim · O₂ ve sıcaklık izleniyor');
   if (b.sc.clog && b.running) add('clog','warn',`P_BUNKER yüksek (${fmt(BFAN.pa100*1.35,0)} Pa), debi %55 düşük`,'Çalışma süresi O₂ için uzatılıyor · spigot hatları kontrol edilmeli');
-  b.valid.forEach((v,i) => { if (!v) add('probe'+i,'warn',`T_COMP_${i+1} sapmalı (${fmt(b.probes[i])} °C)`,'Ortalamadan ve değişim hızından hariç tutuldu'); });
+  b.valid.forEach((v,i) => { if (!v) add('probe'+i,'warn', isFinite(b.probes[i]) ? `T_COMP_${i+1} sapmalı (${fmt(b.probes[i])} °C)` : `T_COMP_${i+1} okunamıyor (PLC geçersiz değer gönderiyor)`,'Ortalamadan ve değişim hızından hariç tutuldu · prob ve kablosu kontrol edilmeli'); });
   if (S.mode === 'pulse'){
     if (!b.sc.fan && !b.sc.power && b.mode === 'auto' && b.at7 >= 3 && b.rateAvg > -0.3 && b.mAvg > g.sp + 2)
       add('mgr','crit',`7 dk sınırında sıcaklık düşmüyor (${fmt(b.mAvg)} °C, ${fmtS(b.rateAvg)} °C/sa)`,'Otomasyon daha uzun çalıştırmaz (10/15/20 dk yok) · YÖNETİCİ MÜDAHALESİ GEREKLİ');
@@ -774,7 +774,7 @@ const mq = window.matchMedia('(max-width: 900px)');
 function renderOverview(){
   $('overview').innerHTML = B.map(b => {
     const S = STG[b.stage], crit = b.alarms.some(a => a.sev === 'crit'), n = b.alarms.filter(a => a.sev !== 'info').length;
-    const fan = b.running ? (S.mode === 'cont' ? 'Fan sürekli %100' : `Fan çalışıyor · ${mmss(b.phaseLeft)}`) : S.mode === 'stop' ? 'Fan durdu' : (b.sc.fan || b.sc.power) ? 'Fan arızalı' : `Bekliyor · ${mmss(b.phaseLeft)}`;
+    const fan = b.live ? (b.live.flt ? 'Fan arızalı' : b.running ? `Fan çalışıyor · %${fmt(b.live.f,0)}` : 'Fan duruyor') : b.running ? (S.mode === 'cont' ? 'Fan sürekli %100' : `Fan çalışıyor · ${mmss(b.phaseLeft)}`) : S.mode === 'stop' ? 'Fan durdu' : (b.sc.fan || b.sc.power) ? 'Fan arızalı' : `Bekliyor · ${mmss(b.phaseLeft)}`;
     return `<button type="button" class="ovb" data-i="${b.i}" aria-pressed="${b.i === sel}">
       <span class="bn">B${b.i+1}</span><span class="st">${S.short}</span><span class="tp num">${hide ? '—' : fmt(b.mAvg)} °C</span>
       <span class="fn"><i class="dot ${(b.sc.fan||b.sc.power) && S.mode!=='stop' ? 'bad' : b.running ? 'on' : ''}"></i>${hide ? '—' : fan}</span>
@@ -784,9 +784,9 @@ function renderOverview(){
 
 function render(){
   const b = B[sel], S = STG[b.stage], g = targets(b), H = hide, ts = b.t - b.stageStart;
-  const qf = b.sc.clog ? .45 : 1, Q = b.running ? BFAN.q100*qf : 0;
+  const qf = b.sc.clog ? .45 : 1, Q = b.live ? b.live.q : b.running ? BFAN.q100*qf : 0;
   // mimic
-  setV('v-p', b.running ? BFAN.pa100*(b.sc.clog ? 1.35 : 1) : 0, 'Pa', 0);
+  setV('v-p', b.live ? b.live.p : b.running ? BFAN.pa100*(b.sc.clog ? 1.35 : 1) : 0, 'Pa', 0);
   setV('v-o2', b.o2, '% O₂');
   b.probes.forEach((p,i) => { setV('v-t'+i, p, '°C'); $('g-v-t'+i).classList.toggle('dev', !H && !b.valid[i]); });
   $('g-v-p').classList.toggle('alarm', !H && !!b.sc.clog && b.running);
@@ -797,13 +797,14 @@ function render(){
   const T = tons(b), cycleAvgKw = S.mode === 'cont' ? BFAN.kw100 : S.mode === 'stop' ? 0 : BFAN.kw100*b.runDur/(b.runDur+b.stop);
   setT('k-q', H ? '—' : fmt(Q,0)); setT('k-q-sub', `%100 = ${fmt(BFAN.q100,0)} m³/h · ${fmt(BFAN.q100/T.t,1)} m³/h·t`);
   setT('k-v', H ? '—' : fmt(Q/3600/(Math.PI*(DUCT_D/2)**2),1)); setT('k-v-sub', `Ø${DUCT_D*1000} kanal varsayımı · doğrulanacak`);
-  setT('k-f', H ? '—' : b.running ? '100' : '0'); setT('k-f-sub', S.mode === 'pulse' ? `Çevrim ortalaması %${fmt(100*b.runDur/(b.runDur+b.stop),0)}` : S.mode === 'cont' ? 'Dolum: sürekli' : 'Boşaltma: kapalı');
-  setT('k-p', H ? '—' : fmt(b.running ? BFAN.kw100 : 0,1)); setT('k-p-sub', `Çevrim ort. ${fmt(cycleAvgKw,1)} kW · ${BFAN.motor} kW motor, ${fmt(BFAN.rpm,0)} d/dk · FC 102 P30K önerisi · doğrulanacak`);
-  setT('k-e', H ? '—' : fmt(b.energy,0)); setT('k-e-sub', `Bu parti · ${H ? '—' : fmt(b.energy/T.t,2)} kWh/t · ${fmt(T.t,0)} t${T.def ? ' (varsayılan)' : ''}`);
+  setT('k-f', H ? '—' : b.live ? fmt(b.live.f,0) : b.running ? '100' : '0'); setT('k-f-sub', S.mode === 'pulse' ? `Çevrim ortalaması %${fmt(100*b.runDur/(b.runDur+b.stop),0)}` : S.mode === 'cont' ? 'Dolum: sürekli' : 'Boşaltma: kapalı');
+  setT('k-p', H ? '—' : fmt(b.live ? b.live.kw : b.running ? BFAN.kw100 : 0,1)); setT('k-p-sub', `Çevrim ort. ${fmt(cycleAvgKw,1)} kW · ${BFAN.motor} kW motor, ${fmt(BFAN.rpm,0)} d/dk · FC 102 P30K önerisi · doğrulanacak`);
+  setT('k-e', H ? '—' : fmt(b.live ? b.live.kwh : b.energy,0)); setT('k-e-sub', b.live ? 'Sürücü enerji sayacı toplamı (PLC)' : `Bu parti · ${H ? '—' : fmt(b.energy/T.t,2)} kWh/t · ${fmt(T.t,0)} t${T.def ? ' (varsayılan)' : ''}`);
   const man = b.mode === 'manual' && S.mode === 'pulse';
   $('k-mode-card').classList.toggle('man', man);
   setT('k-mode', S.mode === 'cont' ? 'DOLUM' : S.mode === 'stop' ? 'BOŞALTMA' : man ? 'MANUEL' : 'OTOMATİK');
-  setT('k-mode-sub', S.mode === 'cont' ? 'Fan sürekli %100' : S.mode === 'stop' ? 'Fan boşaltma bitene kadar kapalı' : man ? 'Fan operatörde · 7 dk PLC sınırı' : `${b.base}–${HARD_MAX} dk çalışma / ${b.stop} dk durma`);
+  if (b.live){ setT('k-mode', b.live.auto === 0 ? 'PANODA MANUEL' : 'PLC'); }
+  setT('k-mode-sub', b.live ? (b.live.auto === 0 ? 'Pano anahtarı Manuel: PLC bilgisayarı yok sayar' : 'Değerler PLC’den saniyede bir · bilgisayar yazmıyor') : S.mode === 'cont' ? 'Fan sürekli %100' : S.mode === 'stop' ? 'Fan boşaltma bitene kadar kapalı' : man ? 'Fan operatörde · 7 dk PLC sınırı' : `${b.base}–${HARD_MAX} dk çalışma / ${b.stop} dk durma`);
   // settings
   setT('setFor', `B${b.i+1} · ${S.name}`);
   const fields = {'s-run':b.base,'s-stop':b.stop,'s-sp':g.sp,'s-up':g.up,'s-lo':g.lo};
@@ -811,7 +812,7 @@ function render(){
   ['s-sp','s-up','s-lo'].forEach(id => $(id).closest('.ipv').classList.toggle('locked', !unlocked || S.mode !== 'pulse'));
   ['s-sp','s-up','s-lo'].forEach(id => $(id).disabled = !unlocked || S.mode !== 'pulse');
   if (document.activeElement !== $('s-mode')) $('s-mode').value = b.mode;
-  $('s-mode').disabled = S.mode !== 'pulse';
+  $('s-mode').disabled = S.mode !== 'pulse' || !!b.live;
   setT('s-mode-note', S.mode === 'pulse' ? 'Otomatik veya manuel' : `${S.name}: etap belirler`);
   setT('s-run-note', runNote || `Otomatik aralık ${b.base}–${HARD_MAX} dk`);
   // fan cycle
@@ -823,16 +824,18 @@ function render(){
   else if (man){ cs.textContent = b.running ? 'MANUEL · ÇALIŞIYOR' : 'MANUEL · DURUYOR'; cs.className = b.running ? 'on' : 'off'; setT('cLeft', b.running ? `PLC kesmesine ${mmss(HARD_MAX - b.onElapsed)}` : ''); }
   else if (fail){ cs.textContent = 'FAN ARIZALI'; cs.className = 'bad'; setT('cLeft', b.fanOn ? 'Çalışma zamanı ama fan dönmüyor' : `Sonraki çalışma ${mmss(b.phaseLeft)}`); }
   else { cs.textContent = b.fanOn ? 'ÇALIŞIYOR · %100' : 'BEKLEMEDE'; cs.className = b.fanOn ? 'on' : 'off'; setT('cLeft', b.fanOn ? `${mmss(b.phaseLeft)} kaldı · ${b.runDur} dk çalışma` : `Sonraki çalışma ${mmss(b.phaseLeft)} sonra`); }
-  const total = b.runDur + b.stop, pulse = S.mode === 'pulse' && !man;
+  if (b.live && !H){ cs.textContent = b.live.flt ? 'FAN ARIZALI' : b.running ? `ÇALIŞIYOR · %${fmt(b.live.f,0)}` : 'DURUYOR'; cs.className = b.live.flt ? 'bad' : b.running ? 'on' : 'off';
+    setT('cLeft', b.running ? `Kesintisiz ${mmss(b.onElapsed)} · PLC sınırı ${HARD_MAX} dk` : 'Çevrimi şu an PLC kendi programıyla yürütüyor'); }
+  const total = b.runDur + b.stop, pulse = S.mode === 'pulse' && !man && !b.live;
   $('cOn').style.width = (pulse ? b.base/total*100 : S.mode === 'cont' ? 100 : 0) + '%';
   $('cExt').style.left = (b.base/total*100) + '%'; $('cExt').style.width = (pulse ? (b.runDur - b.base)/total*100 : 0) + '%';
   $('cCap').style.left = (HARD_MAX/total*100) + '%'; $('cCap').hidden = !pulse;
   const elapsed = b.fanOn ? b.runDur - b.phaseLeft : b.runDur + (b.stop - b.phaseLeft);
   $('cMk').style.left = clamp(elapsed/total*100, 0, 100) + '%'; $('cMk').hidden = !pulse || H;
   setT('cMid', pulse ? `${b.runDur} dk çalışma` : ''); setT('cEnd', pulse ? `${total} dk` : '');
-  setT('cWhy', H ? '—' : S.mode === 'pulse' ? (man ? 'Manuel' : b.why) : S.mode === 'cont' ? 'Dolum modu' : 'Boşaltma modu');
+  setT('cWhy', H ? '—' : b.live ? 'PLC programı · bilgisayar yazmıyor' : S.mode === 'pulse' ? (man ? 'Manuel' : b.why) : S.mode === 'cont' ? 'Dolum modu' : 'Boşaltma modu');
   setT('cRun', S.mode === 'pulse' ? `${b.runDur} dk / ${b.stop} dk` : '—'); setT('c7', String(b.at7));
-  $('manCtl').hidden = !man;
+  $('manCtl').hidden = !man || !!b.live;
   $('manOn').disabled = b.manualOn || b.onElapsed > 0;
   // ratio of base-length cycles
   const last = b.cycles.slice(-48), pct = last.length ? last.filter(c => c === b.base).length/last.length : null;
@@ -861,6 +864,8 @@ function render(){
   setT('statusText', H ? 'BAĞLANTI BEKLENİYOR' : b.sc.power ? 'ŞEBEKE YOK • UPS DEVREDE' : (fail && S.mode !== 'stop') ? 'ARIZA • FAN ÇALIŞMIYOR'
     : S.mode === 'cont' ? 'DOLUM • FAN SÜREKLİ %100' : S.mode === 'stop' ? 'BOŞALTMA • FAN DURDU' : man ? `MANUEL • FAN ${b.running ? 'ÇALIŞIYOR' : 'DURUYOR'}`
     : b.running ? `OTOMATİK • FAN ÇALIŞIYOR (${b.runDur} DK)` : 'OTOMATİK • FAN BEKLEMEDE');
+  if (b.live){ sc.className = 'chip status' + (!LIVE.bag ? ' idle' : b.live.flt ? ' fault' : !b.running ? ' stopped' : '');
+    setT('statusText', !LIVE.bag ? 'CANLI • PLC BAĞLANTISI YOK' : b.live.flt ? 'CANLI • SÜRÜCÜ ARIZASI' : `CANLI • FAN ${b.running ? 'ÇALIŞIYOR' : 'DURUYOR'}`); }
   $('demoTag').hidden = H;
   // alarms (selected bunker) + header count over all bunkers
   const L = H ? [] : b.alarms, nA = H ? 0 : B.reduce((n,x) => n + x.alarms.filter(a => a.sev !== 'info').length, 0), anyCrit = !H && B.some(x => x.alarms.some(a => a.sev === 'crit'));
@@ -961,6 +966,50 @@ $('soundBtn').addEventListener('click', e => {
   e.currentTarget.setAttribute('aria-pressed', String(audio.on)); setT('soundLbl', audio.on ? 'FAN SESİ AÇIK' : 'FAN SESİ'); updateSound();
 });
 
+/* ---------- canlı veri ----------
+   Sayfa endüstriyel bilgisayardaki makom-edge servisinden açıldıysa (edge/servis.js) simülasyon durur,
+   ölçümler PLC'den saniyede bir gelir. Etap, tarif ve çevrim kararı henüz bilgisayarda çalışmıyor; servis yalnız okur. */
+let LIVE = null;
+function liveApply(a){
+  const v = k => { const x = a.d[k]; return x && x[2] === 'iyi' ? x[0] : null; };
+  const dth = LIVE.t ? clamp((a.t - LIVE.t)/3600000, 0, 0.01) : 0;
+  LIVE.t = a.t; LIVE.bag = a.baglanti.durum === 'bagli';
+  B.forEach(b => {
+    const u = `B${b.i+1}`;
+    b.t += dth;
+    const pr = Array.from({length:NPROBE}, (_,i) => v(`${u}-IN-T${i+1}`));
+    const ok = pr.filter(x => x != null).sort((x,y) => x-y), m = ok.length;
+    const med = m ? (ok[Math.floor((m-1)/2)] + ok[Math.ceil((m-1)/2)])/2 : NaN;
+    b.probes = pr.map(x => x ?? NaN);
+    b.valid = pr.map(x => x != null && Math.abs(x - med) <= 6);
+    const vv = pr.filter((x,i) => b.valid[i]);
+    if (vv.length){ b.mAvg = vv.reduce((s,x) => s+x, 0)/vv.length; b.min = Math.min(...vv); b.max = Math.max(...vv); b.dT = b.max - b.min; b.T = b.mAvg; }
+    if (Math.floor(b.t*12) !== Math.floor((b.t - dth)*12)) sampleRates(b);
+    const run = v(`${u}-IN-S1`) === 1;
+    if (b.running && !run){ b.o2min = 99; b.cycles.push(Math.max(1, Math.round(b.onElapsed))); if (b.cycles.length > 96) b.cycles.shift(); }
+    b.onElapsed = run ? b.onElapsed + dth*60 : 0;
+    b.running = run; b.fanOn = run;
+    b.o2 = v(`${u}-IN-O1`) ?? NaN;
+    if (!run && isFinite(b.o2)) b.o2min = Math.min(b.o2min, b.o2);
+    b.live = { p:v(`${u}-IN-P1`), q:v(`${u}-IN-Q1`), f:v(`${u}-IN-F1`), kw:v(`${u}-IN-KW`), kwh:v(`${u}-IN-K1`), auto:v(`${u}-IN-AUTO`), flt:v(`${u}-IN-FLT`) === 1 };
+    b.sc = { fan: b.live.flt };
+    collectAlarms(b);
+  });
+  render();
+}
+function startLive(){
+  LIVE = { t:0, bag:false };
+  B.forEach(b => { b.stageStart = b.t; b.cycles = []; b.hist = []; b.rates = Array(NPROBE).fill(0); b.o2min = 99; b.onElapsed = 0; b.mode = 'auto'; b.manualOn = false; });
+  const dt = $('demoTag'); dt.textContent = 'CANLI · PLC'; dt.style.background = 'var(--ok)'; dt.style.color = '#fff';
+  document.querySelector('.card.demo').hidden = true;
+  ['scList','clearSc'].forEach(id => $(id).hidden = true);
+  const hint = $('clearSc').previousElementSibling; if (hint) hint.textContent = 'Canlı modda arıza senaryosu verilmez; alarmlar PLC değerlerinden çıkar.';
+  const es = new EventSource('/api/akis');
+  es.addEventListener('degerler', e => liveApply(JSON.parse(e.data)));
+  es.onerror = () => { LIVE.bag = false; render(); };
+}
+fetch('/api/durum', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(j => { if (j && j.servis === 'makom-edge') startLive(); }).catch(() => {});
+
 /* ---------- boot ---------- */
 function tick(){ const d = new Date(); setT('clock', d.toLocaleTimeString('tr-TR',{hour12:false})); setT('dateLbl', d.toLocaleDateString('tr-TR')); }
 buildMimic();
@@ -973,6 +1022,7 @@ const hm = /^#b([1-3])$/.exec(location.hash); if (hm) sel = +hm[1] - 1;
 window.addEventListener('hashchange', () => { const m = /^#b([1-3])$/.exec(location.hash); if (m) choose(+m[1] - 1); });
 showInputs(); render(); tick();
 setInterval(() => {
+  if (LIVE) return;
   const dtm = 0.25*speed/60, n = Math.max(1, Math.ceil(dtm/0.5));
   B.forEach(b => { for (let k=0;k<n;k++) stepB(b, dtm/n); });
   render();

@@ -12,7 +12,7 @@ Kompost sahası ve mantar üretim tesisi için otomasyon panelleri ve süreç si
 - **Canlı (Railway):** https://makom-tunel-production.up.railway.app
 - **GitHub Pages:** https://gotonom.github.io/makom-tunel/
 
-PLC bağlantısı kurulana kadar her panel örnek veriyle çalışan bir simülasyon gösterir: etap geçişleri, alarm senaryoları, manuel müdahale, fan sesi.
+PLC bağlantısı kurulana kadar her panel örnek veriyle çalışan bir simülasyon gösterir: etap geçişleri, alarm senaryoları, manuel müdahale, fan sesi. Bunker paneli `edge/servis.js` üzerinden açılırsa simülasyonu durdurur ve PLC'den gelen ölçümleri gösterir.
 
 ## Yapı
 
@@ -22,6 +22,7 @@ PLC bağlantısı kurulana kadar her panel örnek veriyle çalışan bir simüla
 | `build.py` | Her kaynağı tam bir HTML belgesine çevirip `docs/`'a yazar |
 | `docs/` | Yayınlanan sayfalar (GitHub Pages bu klasörü sunar) |
 | `server.js` | Railway'de `docs/` sayfalarını `$PORT` üzerinden sunan bağımlılıksız Node sunucusu |
+| `edge/` | Endüstriyel bilgisayar servisi: PLC ile Modbus TCP, canlı sinyal ekranı, sahte PLC ([edge/README.md](edge/README.md)) |
 
 ## Paylaşım kartları (Open Graph)
 
