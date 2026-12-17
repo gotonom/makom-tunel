@@ -1017,6 +1017,8 @@ async function fanKomut(calis){
   clearTimeout(LIVE.mesajZ); LIVE.mesajZ = setTimeout(() => { LIVE.mesaj = ''; render(); }, 12000);
 }
 function startLive(j){
+  // üstte canlı sayfalar menüsü
+  const mb = document.createElement('script'); mb.src = '/canli-bar.js'; mb.onload = () => window.MakomBar && MakomBar.kur(j); document.head.appendChild(mb);
   LIVE = { t:0, bag:false, yazma: !!(j.ayar && j.ayar.yazma), bulut: j.bulut === true, remote:false, mesaj:'', gonderiliyor:false };
   B.forEach(b => { b.stageStart = b.t; b.cycles = []; b.hist = []; b.rates = Array(NPROBE).fill(0); b.o2min = 99; b.onElapsed = 0; b.mode = 'auto'; b.manualOn = false; });
   const dt = $('demoTag'); dt.textContent = LIVE.bulut ? 'CANLI · BULUT' : 'CANLI · PLC'; dt.style.background = 'var(--ok)'; dt.style.color = '#fff';
@@ -1025,6 +1027,7 @@ function startLive(j){
   const hint = $('clearSc').previousElementSibling; if (hint) hint.textContent = 'Canlı modda arıza senaryosu verilmez; alarmlar PLC değerlerinden çıkar.';
   const es = new EventSource('/api/akis');
   es.addEventListener('degerler', e => liveApply(JSON.parse(e.data)));
+  es.addEventListener('alarmlar', e => { if (window.MakomBar) MakomBar.alarmlar(JSON.parse(e.data).aktif); });
   es.onerror = () => { LIVE.bag = false; render(); };
 }
 fetch('/api/durum', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(j => { if (j && j.servis === 'makom-edge') startLive(j); }).catch(() => {});

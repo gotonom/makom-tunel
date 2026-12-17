@@ -31,7 +31,7 @@ Kontrol PLC'de kalır. Bu sistem PLC'yi okur, alarmları değerlendirir, reçete
 | `/ayarlar` | Ünite seçilir: ölçümler, PLC parametreleri (gözden geçir → yaz → geri oku), program başlat/duraklat/sonraki adım/durdur, son 24 saat grafiği, ünitenin değişiklik kaydı. "Reçeteler" sekmesi: reçete düzenleyici | izleyici (yazma ve program: operatör, reçete kaydı: yönetici) |
 | `/alarmlar` | Etkin alarmlar, onay, rafa kaldırma (nedenli, en çok 24 saat), ünite blokajı (boş bunker), geçmiş, kurallar ve kural düzenleme | izleyici (onay: operatör, kural: yönetici) |
 | `/baglanti` | PLC listesi (IP, port, birim no, kelime sırası), dene → kaydet, adres yoklama, harita yükleme (Excel'den yapıştır), harita yedekleri, bütün değişiklik kaydı | izleyici (bağlantı ve harita: yönetici) |
-| `/bunker.html` | Bunker operatör paneli, canlı modda PLC verisiyle | |
+| `/bunker.html` `/tunel.html` `/oda.html` | Operatör panelleri (mimik şema). Saha bilgisayarından ya da girişli buluttan açılınca simülasyon durur, değerler PLC'den gelir; etap ve hedefler PLC parametrelerinden ve reçete programından, alarmlar alarm motorundan. Tünel `#t1–#t4`, oda `#oda01–#oda20`, bunker `#b1–#b3` | izleyici |
 
 Yerel panelde (saha bilgisayarı, `127.0.0.1`) giriş yoktur; her şey "saha" adına yapılır.
 
@@ -174,7 +174,7 @@ Arıza paneli prob arızası, sürücü arızası, pano Manuel, acil stop ve hı
 
 ## Henüz yok
 
-- Bunker dışındaki (tünel, oda) operatör panellerinin canlı modu; Ayarlar sayfası bu ünitelerin ölçümlerini, parametrelerini ve programını gösteriyor.
+- Tünel ve oda panellerinde fan/damper elle komutu (şimdilik Sinyaller ve Ayarlar sayfasından yazılır); odada inlet/dönüş havası sıcaklığı haritaya eklenirse panelde görünür.
 - Partinin bunkerden tünele, tünelden odaya izlenmesi ve parti raporu (şimdilik programa parti no yazılıyor).
 - Bulutta iki adımlı doğrulama (MFA) ve saha bilgisayarı başına ayrı anahtar.
 - İnternet yokken telefona alarm (şimdilik bildirim buluttan, `ALARM_WEBHOOK`).

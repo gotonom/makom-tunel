@@ -910,7 +910,7 @@ function tamDurum() {
 
 /* ---------- HTTP: paneller, sayfalar, API ---------- */
 const TIPLER = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.json': 'application/json', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
-const SAYFALAR = { '/tesis': 'tesis.html', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html', '/ortak.js': 'ortak.js', '/ortak.css': 'ortak.css' };
+const SAYFALAR = { '/tesis': 'tesis.html', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html', '/ortak.js': 'ortak.js', '/ortak.css': 'ortak.css', '/canli-bar.js': 'canli-bar.js' };
 function dosyaGonder(res, dosya) {
   fs.readFile(dosya, (e, buf) => {
     if (e) { res.writeHead(404); return res.end('Bulunamadı'); }
@@ -955,7 +955,8 @@ http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
     if (SAYFALAR[url]) return dosyaGonder(res, path.join(DIZIN, SAYFALAR[url]));
     if (url === '/sinyaller.html') return dosyaGonder(res, path.join(DIZIN, 'sinyaller.html'));
-    if (url === '/') return dosyaGonder(res, path.join(DOCS, 'index.html'));
+    // sahada ana adres canlı genel bakışı açar (demo simülasyonu /index.html adresinde durur)
+    if (url === '/') return dosyaGonder(res, path.join(DIZIN, 'tesis.html'));
     const ad = path.normalize(url).replace(/^([/\\])+/, '');
     if (ad.includes('..')) { res.writeHead(400); return res.end(); }
     return dosyaGonder(res, path.join(DOCS, ad.endsWith('.html') || ad.startsWith('og') ? ad : ad + '.html'));

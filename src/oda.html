@@ -595,6 +595,7 @@ function stepRoom(r, dt, isSel){
   collectAlarms(r, isSel, si, th, sp);
 }
 function kpiVals(r){
+  if (r.live) { const Q = r.live.q; return {room:r.tRoom, comp:r.tComp, tin:r.tIn, tret:r.tRet, rh:r.rh, co2:r.co2, q:Q, vel:Q == null ? null : Q/3600/DUCT_A, kw:r.live.kw, e:r.energy}; }
   const Q = r.fan/100*ODA_FAN.q100;
   return {room:r.tRoom, comp:r.tComp, tin:r.tIn, tret:r.tRet, rh:r.rh, co2:r.co2, q:Q, vel:Q/3600/DUCT_A, kw:ODA_FAN.kw100*(r.fan/100)**3, e:r.energy};
 }
@@ -818,11 +819,11 @@ function spark(k, arr){
   const e = pts[n-1]; const c = $('se-'+k); c.setAttribute('cx', e[0].toFixed(1)); c.setAttribute('cy', e[1].toFixed(1)); c.setAttribute('r', '1.8');
 }
 function render(){
-  const H = hide, r = rooms[sel], si = stageAt(r.age), S = STAGES[si], th = r.age - (S.d[0]-1)*24, sp = setp(S, th);
+  const H = hide, r = rooms[sel], si = r.live ? r.live.si : stageAt(r.age), S = STAGES[si], th = r.live ? r.live.th : r.age - (S.d[0]-1)*24, sp = r.live ? r.live.sp : setp(S, th);
   const running = r.fan > .5, day = Math.floor(r.age/24) + 1, roomLbl = `ODA ${pad2(sel+1)}`;
   // site tiles
   rooms.forEach((x,i) => {
-    const t = $('tile-'+i), xs = STAGES[stageAt(x.age)];
+    const t = $('tile-'+i), xs = STAGES[x.live ? x.live.si : stageAt(x.age)];
     const sev = x.alarms.some(a => a.sev === 'crit') ? 'crit' : x.alarms.some(a => a.sev === 'warn') ? 'warn' : '';
     t.classList.toggle('sel', i === sel); t.classList.toggle('warn', !H && sev === 'warn'); t.classList.toggle('crit', !H && sev === 'crit');
     t.querySelector('.st i').style.background = xs.color;
@@ -856,7 +857,7 @@ function render(){
   setV('v-tret', r.tRet, '°C'); setV('v-tin', r.tIn, '°C'); setV('v-room', r.tRoom, '°C');
   setV('v-co2', SC.co2s ? 'HATA' : r.co2, SC.co2s ? '' : 'ppm', 0); setV('v-rh', r.rh, '%', 0);
   const off = [0, -.3, .4, .2];
-  ['v-c1','v-c2','v-c3','v-c4'].forEach((id,i) => setV(id, r.tComp + off[i], '°C'));
+  ['v-c1','v-c2','v-c3','v-c4'].forEach((id,i) => setV(id, r.live ? r.live.kompost[i] : r.tComp + off[i], '°C'));
   flag('v-fan', SC.fan || SC.power); flag('v-fresh', SC.damper || SC.power); flag('v-ret', SC.power);
   flag('v-cool', SC.chiller); flag('v-hum', SC.hum); flag('v-co2', SC.co2s);
   ['v-fan'].forEach(id => $('g-'+id).classList.toggle('man', !H && r.man.fan.on));
@@ -993,6 +994,7 @@ function selectRoom(i){
   SCEN.forEach(c => { if (c.k !== 'power') SC[c.k] = false; });
   $('scList').querySelectorAll('.sc').forEach(b => b.setAttribute('aria-pressed', String(!!SC[b.dataset.k])));
   render();
+  if (LIVE) { liveRender(); gecmisYukle(sel); }
 }
 function jumpStage(i){
   const r = rooms[sel], S = STAGES[i];
@@ -1008,9 +1010,9 @@ $('msens').innerHTML = MS.map(([l,id]) => `<div class="ms" id="ms-${id}"><span>$
 $('scList').innerHTML = SCEN.map(c => `<button type="button" class="sc ${c.sev}" data-k="${c.k}" aria-pressed="false"><b>${c.name}</b><span>${c.desc}</span><i class="sev ${c.sev}">${c.sev==='crit'?'KRİTİK':'UYARI'}</i></button>`).join('');
 
 document.querySelector('.site-grid').addEventListener('click', e => { const t = e.target.closest('.tile'); if (t) selectRoom(+t.dataset.i); });
-$('roomSel').addEventListener('change', e => selectRoom(+e.target.value));
+$('roomSel').addEventListener('change', e => { selectRoom(+e.target.value); if (LIVE) liveRender(); });
 $('kompostNo').addEventListener('change', e => { const v = e.target.value.trim(); if (v) rooms[sel].kompost = v; });
-$('stages').addEventListener('click', e => { const b = e.target.closest('.stg'); if (b) jumpStage(+b.dataset.i); });
+$('stages').addEventListener('click', e => { if (LIVE) return; const b = e.target.closest('.stg'); if (b) jumpStage(+b.dataset.i); });
 $('speedSeg').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   speed = +b.dataset.s;
@@ -1056,6 +1058,96 @@ $('soundBtn').addEventListener('click', e => {
 });
 if (mqMobile.addEventListener) mqMobile.addEventListener('change', render); else mqMobile.addListener(render);
 
+
+/* ---------- canlı veri ----------
+   Saha bilgisayarından ya da girişli buluttan açıldıysa simülasyon durur; 20 odanın değerleri PLC'den saniyede bir
+   gelir. Etap ve hedefler PLC parametrelerinden (PAR-ETAP, PAR-HAVA-T, PAR-RH, PAR-CO2…) ve reçete programından,
+   alarmlar servisin alarm motorundan okunur. İnlet/dönüş havası sıcaklığı haritada yoksa "—" görünür. */
+let LIVE = null;
+const ONC_SEV = { kritik:'crit', yuksek:'warn', orta:'warn', dusuk:'info' };
+const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+function etapSi(etap, p){
+  if (etap === 1) return 1; if (etap === 2) return 3; if (etap === 4) return 5; if (etap === 5) return 7;
+  if (etap === 3) return p && /(2|3)\.\s*flush|2\.|3\./i.test(p.adimAd || '') ? 6 : 4;
+  return 0;
+}
+function liveApply(a){
+  if (a) { LIVE.son = a; if (a.programlar) LIVE.programlar = a.programlar; }
+  a = LIVE.son; if (!a) return;
+  LIVE.bag = a.baglanti && (a.baglanti.durum === 'bagli' || a.baglanti.durum === 'kismen');
+  const simdi = Date.now();
+  rooms.forEach((r, i) => {
+    const u = `O${pad2(i+1)}`, v = k => { const x = a.d[`${u}-${k}`]; return x && x[2] === 'iyi' ? x[0] : null; };
+    const komp = [2,3,4,5,6].map(n => v(`IN-T${n}`)), ok = komp.filter(x => x != null);
+    r.tRoom = v('IN-T1') ?? NaN; r.tComp = ok.length ? ok.reduce((x,y) => x+y, 0)/ok.length : NaN;
+    r.tIn = NaN; r.tRet = NaN; r.rh = v('IN-RH1') ?? NaN; r.co2 = v('IN-C1') ?? NaN;
+    r.fan = v('IN-F1') ?? 0; const da = v('IN-D-A-FB'); r.f = da != null ? da/100 : 0;
+    r.cool = (v('IN-C-APP') ?? 0)/100; r.heat = (v('IN-H-APP') ?? 0)/100; r.hum = 0; r.steam = 0;
+    r.energy = v('IN-K1') ?? NaN;
+    const p = (LIVE.programlar || {})[u], etap = v('PAR-ETAP'), si = etapSi(etap, p);
+    const room = v('PAR-HAVA-T'), rh = v('PAR-RH'), co2 = v('PAR-CO2'), fan = v('PAR-FAN-MIN'), fresh = v('PAR-TAZE-MIN');
+    const sp = { room: room ?? NaN, lo: (room ?? NaN) - 1, hi: (room ?? NaN) + 1, rh, rhLo: (rh ?? NaN) - 3, rhHi: (rh ?? NaN) + 3, co2, co2Lo: (co2 ?? NaN) - 200, co2Hi: (co2 ?? NaN) + 200,
+      tin: NaN, tinLo: NaN, tinHi: NaN, fan: fan ?? NaN, fanLo: fan ?? NaN, fanHi: 100, fresh: fresh ?? NaN, freshLo: fresh ?? NaN, freshHi: 100, comp: v('PAR-KOMPOST-T') ?? NaN, cook: false };
+    const th = p && p.durum !== 'bitti' ? (p.gecenMs || 0)/3600000 : 0;
+    r.age = p ? Math.max(th, (simdi - p.baslangic)/3600000) : 0;
+    r.live = { q: v('IN-Q1'), kw: v('IN-KW'), kompost: komp, si, th, sp, program: p, etap, run: v('IN-S1') === 1, flt: v('IN-FLT') === 1, auto: v('IN-AUTO') };
+    if (p && p.parti && document.activeElement !== $('kompostNo')) r.kompost = p.parti;
+    if (!r.sonHist || simdi - r.sonHist > 15*60000) { r.sonHist = simdi; pushHist(r); }
+    const al = (LIVE.alarmlar || []).filter(x => x.unite === u && !x.raf);
+    r.alarms = al.map(x => ({ k: x.id, sev: ONC_SEV[x.oncelik] || 'warn', msg: x.mesaj, resp: x.yapilacak || '—', geldi: x.geldi }));
+    r.since = {};
+  });
+  render(); liveRender();
+}
+function liveRender(){
+  const r = rooms[sel], L = r.live || {}, p = L.program;
+  ['sr-room','sr-rh','sr-co2'].forEach(id => setT(id, 'PLC hedefi'));
+  setT('sv-tin', '—'); setT('sr-tin', 'haritada yok'); setT('sr-fan', 'en az'); setT('sr-fresh', 'en az'); setT('sv-ret', '—'); setT('sr-ret', '');
+  setT('sv-stage', p && p.durum !== 'bitti' ? `${STAGES[L.si].name} · ${p.adimAd}` : STAGES[L.si].name);
+  setT('sr-stage', p ? `${p.adim + 1}/${p.adimSayisi}. adım · etapta ${short(L.th)}${p.kalanMs != null ? ` · kalan ${short(p.kalanMs/3600000)}` : ''}${p.donmus ? ' · saat duruyor' : ''}` : 'reçete programı yok · değerler PLC parametrelerinden');
+  setT('dayChip', p ? `Gün ${Math.floor(r.age/24) + 1}` : 'Program yok');
+  const sc = $('statusChip'), fault = L.flt || !LIVE.bag;
+  sc.classList.toggle('fault', fault); sc.classList.toggle('stopped', !fault && !L.run); sc.classList.remove('idle');
+  setT('statusText', !LIVE.bag ? 'CANLI • PLC BAĞLANTISI YOK' : L.flt ? 'CANLI • SÜRÜCÜ ARIZASI' : L.auto === 0 ? 'CANLI • PANO MANUEL' : `CANLI • FAN ${L.run ? 'ÇALIŞIYOR' : 'KAPALI'}`);
+  $('alList').innerHTML = r.alarms.length
+    ? r.alarms.map(a => `<li class="${a.sev}"><i class="sev ${a.sev}">${{crit:'KRİTİK',warn:'UYARI',info:'BİLGİ'}[a.sev]}</i><b>${esc(a.msg)}</b><small class="num">${new Date(a.geldi).toLocaleTimeString('tr-TR',{hour12:false})}</small><span>Yapılacak: ${esc(a.resp)}</span></li>`).join('')
+    : `<li class="none">${LIVE.bag ? 'Aktif alarm yok.' : 'PLC bağlantısı yok, alarm okunamıyor.'}</li>`;
+}
+// Seçili odanın son 12 saatlik kaydını servisten alıp KPI çizgilerini doldurur (değerler dakikada bir kaydedilir)
+async function gecmisYukle(i){
+  const r = rooms[i], u = `O${pad2(i+1)}`; if (r.gecmisYuklendi) return; r.gecmisYuklendi = true;
+  const kodlar = { room:'IN-T1', comp:'IN-T2', rh:'IN-RH1', co2:'IN-C1', q:'IN-Q1', kw:'IN-KW', e:'IN-K1' };
+  try {
+    const x = await fetch('/api/komut/gecmis', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ kodlar: Object.values(kodlar).map(k => `${u}-${k}`), saat: 12 }) });
+    if (!x.ok) return; const j = await x.json();
+    const son = {}; HKEYS.forEach(k => r.hist[k] = []);
+    for (const satir of j.satirlar) {
+      const dilim = Math.floor(satir[0]/900000); if (son.d === dilim) continue; son.d = dilim;
+      Object.keys(kodlar).forEach(k => { const n = j.kodlar.indexOf(`${u}-${kodlar[k]}`); if (n >= 0) r.hist[k].push(satir[n+1]); });
+      r.hist.vel.push(null); r.hist.tin.push(null); r.hist.tret.push(null);
+    }
+    HKEYS.forEach(k => { if (r.hist[k].length > HIST_N) r.hist[k] = r.hist[k].slice(-HIST_N); });
+    r.sonHist = Date.now(); render(); liveRender();
+  } catch (e) { r.gecmisYuklendi = false; }
+}
+function startLive(j){
+  // üstte canlı sayfalar menüsü
+  const mb = document.createElement('script'); mb.src = '/canli-bar.js'; mb.onload = () => window.MakomBar && MakomBar.kur(j); document.head.appendChild(mb);
+  LIVE = { son: null, bag: false, alarmlar: (j.alarmlar && j.alarmlar.aktif) || [], programlar: j.programlar || {}, bulut: j.bulut === true };
+  Object.keys(SC).forEach(k => SC[k] = false);
+  rooms.forEach(r => { r.man.fan.on = r.man.damper.on = false; HKEYS.forEach(k => r.hist[k] = []); });
+  const dt = $('demoTag'); dt.textContent = LIVE.bulut ? 'CANLI · BULUT' : 'CANLI · PLC'; dt.style.background = '#1b7f4b'; dt.style.color = '#fff';
+  document.querySelector('.card.demo').hidden = true; $('manualPanel').hidden = true; $('scList').hidden = true; $('clearSc').hidden = true;
+  const h = document.querySelector('#alarmPanel h2'); if (h) h.textContent = 'ALARMLAR';
+  const hint = document.querySelector('#alarmPanel .hint'); if (hint) hint.innerHTML = 'PLC değerlerinden servisin alarm kurallarıyla çıkar. Onay ve rafa kaldırma <a href="/alarmlar">Alarmlar</a> sayfasında; parametre ve program <a href="/ayarlar">Ayarlar</a> sayfasında.';
+  const sh = document.querySelector('#stages') && document.querySelector('#stages').previousElementSibling; 
+  document.querySelectorAll('.hint').forEach(x => { if (/simülasyonu başlatmak/.test(x.textContent)) x.textContent = 'etap PLC\'deki PAR-ETAP değerinden'; if (/örnek tarifi/.test(x.textContent)) x.textContent = 'PLC\'deki parametreler (reçete programı yazar)'; });
+  liveApply(j); gecmisYukle(sel);
+  const es = new EventSource('/api/akis');
+  es.addEventListener('degerler', e => liveApply(JSON.parse(e.data)));
+  es.addEventListener('alarmlar', e => { LIVE.alarmlar = JSON.parse(e.data).aktif || []; if (window.MakomBar) MakomBar.alarmlar(LIVE.alarmlar); liveApply(); });
+  es.onerror = () => { LIVE.bag = false; liveRender(); };
+}
 const DAYS = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
 function tickClock(){
   const d = new Date();
@@ -1075,7 +1167,9 @@ for (let i=0;i<ROOMS;i++){
 const hm = /^#oda(\d{1,2})$/.exec(location.hash); if (hm) sel = clamp(+hm[1] - 1, 0, ROOMS-1);
 window.addEventListener('hashchange', () => { const m = /^#oda(\d{1,2})$/.exec(location.hash); if (m) selectRoom(+m[1] - 1); });
 render(); tickClock();
+fetch('/api/durum', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(j => { if (j && j.servis === 'makom-edge') startLive(j); }).catch(() => {});
 setInterval(() => {
+  if (LIVE) return;
   const dt = .25*speed/3600, n = Math.ceil(dt/.05);
   for (let i=0;i<n;i++) stepAll(dt/n);
   render();

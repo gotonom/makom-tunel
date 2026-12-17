@@ -4,8 +4,10 @@ body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color
 a{color:var(--navy)}
 header.ust{background:var(--navy);color:#fff;padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;position:sticky;top:0;z-index:20}
 header.ust h1{font-size:16px;margin:0 8px 0 0;font-weight:650;white-space:nowrap}
-header.ust nav{display:flex;gap:4px;flex-wrap:wrap}
-header.ust nav a{color:#fff;text-decoration:none;padding:6px 11px;border-radius:7px;opacity:.82;display:flex;gap:6px;align-items:center}
+header.ust nav{display:flex;gap:2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}
+header.ust nav::-webkit-scrollbar{display:none}
+@media (max-width:760px){header.ust{padding:8px 10px;gap:6px}header.ust h1{font-size:14px}header.ust .sag{margin-left:0;width:100%;justify-content:space-between}main.sayfa{padding:12px 10px}}
+header.ust nav a{color:#fff;text-decoration:none;padding:6px 10px;border-radius:7px;opacity:.82;display:flex;gap:6px;align-items:center;white-space:nowrap}
 header.ust nav a:hover{opacity:1;background:rgba(255,255,255,.1)}
 header.ust nav a.secili{opacity:1;background:rgba(255,255,255,.18);font-weight:600}
 .rozet{background:var(--crit);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;font-weight:700;min-width:18px;text-align:center}

@@ -10,7 +10,8 @@
 body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
 header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
 header h1{font-size:17px;margin:0 12px 0 0;font-weight:650}
-header nav.menu{display:flex;gap:4px;flex-basis:100%;order:-1}
+header nav.menu{display:flex;gap:2px;flex-basis:100%;order:-1;overflow-x:auto;scrollbar-width:none}
+header nav.menu a{white-space:nowrap}
 header nav.menu a{color:#fff;text-decoration:none;padding:4px 10px;border-radius:7px;opacity:.82;font-size:13.5px}
 header nav.menu a.secili,header nav.menu a:hover{opacity:1;background:rgba(255,255,255,.15)}
 header .kim{margin-left:auto;font-size:13px;display:flex;gap:8px;align-items:center}
@@ -61,7 +62,7 @@ dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:1
 <body>
 <header>
   <h1>MAKOM · Canlı sinyaller</h1>
-  <nav class="menu"><a href="/tesis">Genel bakış</a><a href="/sinyaller" class="secili">Sinyaller</a><a href="/ayarlar">Ayarlar ve reçeteler</a><a href="/alarmlar">Alarmlar <span id="mAlarm"></span></a><a href="/baglanti">Bağlantı ve harita</a></nav>
+  <nav class="menu"><a href="/tesis">Genel bakış</a><a href="/bunker.html">Bunker</a><a href="/tunel.html">Tünel</a><a href="/oda.html">Odalar</a><a href="/alarmlar">Alarmlar <span id="mAlarm"></span></a><a href="/ayarlar">Ayarlar ve reçeteler</a><a href="/sinyaller" class="secili">Sinyaller</a><a href="/baglanti">Bağlantı ve harita</a></nav>
   <div class="kim" id="kim"></div>
   <div class="chip" id="cBag"><small>PLC bağlantısı</small><b>—</b></div>
   <div class="chip" id="cWd"><small>PLC watchdog</small><b>—</b></div>

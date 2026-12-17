@@ -27,7 +27,7 @@ pages['/'] = pages['/index.html'];
 const CANLI_SAYFA = { '/tesis': 'tesis.html', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html' };
 const liveP = {};
 for (const [u, f] of Object.entries(CANLI_SAYFA)) liveP[u] = fs.readFileSync(path.join(EDGE, f));
-const assets = { '/ortak.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'ortak.js'))], '/ortak.css': ['text/css; charset=utf-8', fs.readFileSync(path.join(EDGE, 'ortak.css'))] };
+const assets = { '/canli-bar.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'canli-bar.js'))], '/ortak.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'ortak.js'))], '/ortak.css': ['text/css; charset=utf-8', fs.readFileSync(path.join(EDGE, 'ortak.css'))] };
 // share cards (Open Graph images)
 const images = {};
 for (const f of fs.readdirSync(path.join(DOCS, 'og'))) if (f.endsWith('.png')) images['/og/' + f] = fs.readFileSync(path.join(DOCS, 'og', f));

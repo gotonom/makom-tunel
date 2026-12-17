@@ -2,7 +2,7 @@
 // Aynı sayfalar sahadaki bilgisayarda (servis.js, giriş yok) ve bulutta (server.js, girişli) çalışır.
 'use strict';
 (() => {
-const SAYFALAR = [['/tesis', 'Genel bakış'], ['/sinyaller', 'Sinyaller'], ['/ayarlar', 'Ayarlar ve reçeteler'], ['/alarmlar', 'Alarmlar'], ['/baglanti', 'Bağlantı ve harita']];
+const SAYFALAR = [['/tesis', 'Genel bakış'], ['/bunker.html', 'Bunker'], ['/tunel.html', 'Tünel'], ['/oda.html', 'Odalar'], ['/alarmlar', 'Alarmlar'], ['/ayarlar', 'Ayarlar ve reçeteler'], ['/sinyaller', 'Sinyaller'], ['/baglanti', 'Bağlantı ve harita']];
 const ROL = { izleyici: 1, operator: 2, yonetici: 3 };
 const ROL_ADI = { izleyici: 'izleyici', operator: 'operatör', yonetici: 'yönetici' };
 const M = window.M = { durum: null, dinle: {} };
@@ -65,7 +65,7 @@ function ust() {
   const D = M.durum, a = D.alarmSayisi || {}, h = document.querySelector('header.ust') || document.body.insertBefore(document.createElement('header'), document.body.firstChild);
   h.className = 'ust';
   const bulut = D.bulut === true;
-  h.innerHTML = `<h1>MAKOM · ${bulut ? 'bulut' : 'saha'}</h1><nav>${SAYFALAR.map(([u, ad]) => `<a href="${u}"${location.pathname === u ? ' class="secili"' : ''}>${ad}${u === '/alarmlar' ? `<span id="ustAlarm"></span>` : ''}</a>`).join('')}<a href="/bunker.html">Bunker paneli</a></nav>
+  h.innerHTML = `<h1>MAKOM · ${bulut ? 'bulut' : 'saha'}</h1><nav>${SAYFALAR.map(([u, ad]) => `<a href="${u}"${location.pathname === u ? ' class="secili"' : ''}>${ad}${u === '/alarmlar' ? `<span id="ustAlarm"></span>` : ''}</a>`).join('')}</nav>
     <div class="sag"><span id="ustBag"></span>${bulut ? `<span>${M.esc(D.ben.kim)} · ${ROL_ADI[D.ben.rol] || D.ben.rol}</span><button id="cikis">Çıkış</button>` : '<span>yerel panel</span>'}</div>`;
   if (bulut) $('cikis').onclick = async () => { await fetch('/api/cikis', { method: 'POST', headers: { 'Content-Type': 'application/json' } }); location.href = '/giris'; };
   let bant = document.getElementById('ustBant');
