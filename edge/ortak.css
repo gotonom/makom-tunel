@@ -3,6 +3,8 @@
   --yumusak:#f2f4f9;--yumusak2:#f7f8fb;--uzeri:#eef1f7;--secili:#e4e9f6;--girdi:#fff;--girdi-cizgi:#cfd5e2;
   --ok:#1b7f4b;--warn:#b26a00;--crit:#c0262d;--flash:#fff3b0;
   --ok-bg:#e3f4ea;--bad-bg:#fde7e8;--warn-bg:#fff1dc;--mut-bg:#eef1f7;--navy-bg:#e4e9f6;--golge:0 1px 2px rgba(16,24,40,.04);color-scheme:light}
+body.bayat main{opacity:.5;filter:grayscale(1);transition:opacity .3s}
+html:not([data-tema="koyu"]){--warn:#8a5200}
 html[data-tema="koyu"]{--navy:#8fb3ff;--vurgu:#8fb3ff;--btn:#2f6fed;--ust:#0b1222;--ink:#e3e8f2;--mut:#93a0b8;--line:#2a3346;--bg:#0e131d;--card:#161d2a;
   --yumusak:#1c2433;--yumusak2:#19202e;--uzeri:#212a3b;--secili:#24314f;--girdi:#111826;--girdi-cizgi:#34405a;
   --ok:#3ccf7f;--warn:#ffb547;--crit:#ff6b6b;--flash:#4a4320;
@@ -12,7 +14,7 @@ body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color
 a{color:var(--vurgu)}
 header.ust{background:var(--ust);color:#fff;padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;position:sticky;top:0;z-index:20;box-shadow:0 1px 0 rgba(255,255,255,.06)}
 header.ust h1{font-size:16px;margin:0 8px 0 0;font-weight:650;white-space:nowrap}
-header.ust nav{display:flex;gap:2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}
+header.ust nav{display:flex;gap:2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:24px}
 header.ust nav::-webkit-scrollbar{display:none}
 @media (max-width:760px){header.ust{padding:8px 10px;gap:6px}header.ust h1{font-size:14px}header.ust .sag{margin-left:0;width:100%;justify-content:space-between}main.sayfa{padding:12px 10px}}
 header.ust nav a{color:#fff;text-decoration:none;padding:6px 10px;border-radius:7px;opacity:.82;display:flex;gap:6px;align-items:center;white-space:nowrap}
@@ -65,7 +67,7 @@ dialog .alt{display:flex;gap:8px;justify-content:flex-end;padding:12px 20px;bord
 .tost{position:fixed;right:18px;bottom:18px;background:#14213d;color:#fff;padding:10px 14px;border-radius:9px;max-width:420px;z-index:50;box-shadow:0 8px 30px rgba(0,0,0,.25);font-size:13.5px}
 .tost.bad{background:#c0262d}.tost.ok{background:#1b7f4b}
 .izgara{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px}
-@media (max-width:1000px){.izgara{grid-template-columns:1fr}}
+@media (max-width:1000px){.izgara{grid-template-columns:minmax(0,1fr)}}
 .sekmeler{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--line)}
 .sekmeler button{font:inherit;background:none;border:0;padding:8px 14px;cursor:pointer;color:var(--mut);border-bottom:2px solid transparent}
 .sekmeler button.secili{color:var(--vurgu);border-bottom-color:var(--vurgu);font-weight:600}

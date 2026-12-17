@@ -43,7 +43,7 @@ M.sinyal = kod => M.kodlar && M.kodlar.get(kod);
 M.deger = kod => { const v = M.durum && M.durum.d[kod]; return v && v[2] === 'iyi' ? v[0] : null; };
 
 M.tost = (metin, tip) => {
-  const d = document.createElement('div'); d.className = 'tost ' + (tip || ''); d.textContent = metin; document.body.appendChild(d);
+  const d = document.createElement('div'); d.className = 'tost ' + (tip || ''); d.setAttribute('role', tip === 'bad' ? 'alert' : 'status'); d.textContent = metin; document.body.appendChild(d);
   setTimeout(() => d.remove(), tip === 'bad' ? 8000 : 4000);
 };
 // Komut: sahada /api/komut/<tur>, bulutta aynı yol (rol kontrolü sunucuda)
@@ -87,11 +87,12 @@ function ustGuncelle() {
   const D = M.durum; if (!D) return;
   const a = D.alarmSayisi || {}, b = D.baglanti || {}, ab = $('ustAlarm'), bg = $('ustBag'), bant = $('ustBant');
   const bulutAl = (D.alarmlar && D.alarmlar.aktif || []).some(x => x.id === 'BULUT:SAHA-BAGLANTI');
-  if (ab) { const n = (a.toplam || 0) + (bulutAl ? 1 : 0); ab.className = n ? 'rozet' + (a.kritik || bulutAl ? '' : ' sari') : ''; ab.textContent = n ? (a.onaysiz ? `${n} · ${a.onaysiz} onaysız` : n) : ''; }
+  if (ab) { const n = (a.toplam || 0) + (bulutAl ? 1 : 0); ab.className = n ? 'rozet' + (a.kritik || bulutAl ? '' : ' sari') : ''; ab.textContent = n ? (a.onaysiz === n ? `${n} onaysız` : a.onaysiz ? `${n} (${a.onaysiz} onaysız)` : n) : ''; ab.title = `${n} alarm, ${a.onaysiz || 0} onaysız`; }
   if (bg) bg.textContent = { bagli: 'PLC bağlı', kismen: 'PLC kısmen bağlı', 'edge-yok': 'saha bilgisayarı yok', baglanamadi: 'PLC bağlanamadı', koptu: 'PLC koptu', bekliyor: 'bekleniyor' }[b.durum] || b.durum || '';
   if (bant) {
     let m = '', c = '';
-    if (b.durum === 'edge-yok') { m = `Saha bilgisayarı buluta bağlı değil. ${b.hata || ''} Gösterilen ayar ve reçeteler son bilinen durumdur; komut gönderilemez.`; c = 'bad'; }
+    if (document.body.classList.contains('bayat')) { m = `Veri güncel değil: son güncelleme ${M.saat(M.sonVeri)}. Bağlantı yeniden kuruluyor; ekrandaki değerler eski.`; c = 'bad'; }
+    else if (b.durum === 'edge-yok') { m = `Saha bilgisayarı buluta bağlı değil. ${b.hata || ''} Gösterilen ayar ve reçeteler son bilinen durumdur; komut gönderilemez.`; c = 'bad'; }
     else if (b.durum && b.durum !== 'bagli' && b.durum !== 'bekliyor') { m = `PLC bağlantısı: ${b.hata || b.durum}`; c = 'bad'; }
     else if ((D.oneriler || []).length) { m = `${D.oneriler.length} değişiklik sahada onay bekliyor (Bağlantı ve harita sayfası).`; c = 'warn'; }
     else if (!D.ayar.yazma) { m = 'Salt okunur: saha bilgisayarında yazma kapalı. Değerler okunur; PLC\'ye hiçbir şey yazılmaz. Yazma yalnız sahada açılır.'; c = 'warn'; }
@@ -101,6 +102,13 @@ function ustGuncelle() {
   }
 }
 M.ustGuncelle = ustGuncelle;
+// Veri akışı durursa (sunucu, ağ veya saha bilgisayarı) ekrandaki değerler donmuş kalmasın: 5 sn sonra soluklaşır ve uyarı çıkar
+M.sonVeri = Date.now();
+function bayatKontrol() {
+  const bayat = Date.now() - M.sonVeri > 5000;
+  if (bayat !== document.body.classList.contains('bayat')) { document.body.classList.toggle('bayat', bayat); ustGuncelle(); if (M.dinle.bayat) M.dinle.bayat(bayat); }
+}
+setInterval(bayatKontrol, 1000);
 
 async function yukle() {
   const r = await fetch('/api/durum', { cache: 'no-store' });
@@ -120,7 +128,7 @@ M.basla = async dinle => {
   let yenileZ;
   const tamYenile = () => { clearTimeout(yenileZ); yenileZ = setTimeout(M.yenile, 300); };
   es.addEventListener('degerler', e => {
-    const a = JSON.parse(e.data); Object.assign(M.durum, a); ustGuncelle();
+    const a = JSON.parse(e.data); Object.assign(M.durum, a); M.sonVeri = Date.now(); bayatKontrol(); ustGuncelle();
     if (M.dinle.degerler) M.dinle.degerler(a);
   });
   es.addEventListener('harita', tamYenile);
@@ -139,8 +147,9 @@ M.trend = (svg, seriler) => {
   const W = svg.clientWidth || 800, Hh = 200, p = { l: 44, r: 10, t: 10, b: 22 };
   const hepsi = seriler.flatMap(s => s.noktalar.filter(x => x[1] != null));
   if (!hepsi.length) { svg.innerHTML = `<text x="${W / 2}" y="100" text-anchor="middle" fill="${M.renk('--mut')}" font-size="13">Bu aralıkta kayıt yok (değerler dakikada bir kaydedilir)</text>`; return; }
-  const t0 = Math.min(...hepsi.map(x => x[0])), t1 = Math.max(...hepsi.map(x => x[0])) || t0 + 1;
-  let v0 = Math.min(...hepsi.map(x => x[1])), v1 = Math.max(...hepsi.map(x => x[1])); if (v1 - v0 < 1) { v0 -= 0.5; v1 += 0.5; }
+  let t0 = Infinity, t1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const [t, v] of hepsi) { if (t < t0) t0 = t; if (t > t1) t1 = t; if (v < v0) v0 = v; if (v > v1) v1 = v; }
+  if (t1 <= t0) t1 = t0 + 1; if (v1 - v0 < 1) { v0 -= 0.5; v1 += 0.5; }
   const X = t => p.l + (t - t0) / Math.max(1, t1 - t0) * (W - p.l - p.r), Y = v => p.t + (1 - (v - v0) / (v1 - v0)) * (Hh - p.t - p.b);
   let g = `<g font-size="11" fill="${M.renk('--mut')}">`;
   for (let i = 0; i <= 4; i++) { const v = v0 + (v1 - v0) * i / 4; g += `<line x1="${p.l}" x2="${W - p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${M.renk('--line')}"/><text x="${p.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toLocaleString('tr-TR', { maximumFractionDigits: 1 })}</text>`; }

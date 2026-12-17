@@ -223,7 +223,7 @@ class AlarmMotoru {
     this.degisti();
   }
   onayla(id, kim) {
-    const liste = id === '*' ? [...this.aktif.values()].filter(a => !a.onay) : [this.aktif.get(id)].filter(Boolean);
+    const liste = id === '*' ? [...this.aktif.values()].filter(a => !a.onay && !a.raf) : [this.aktif.get(id)].filter(Boolean);
     if (!liste.length) return 0;
     const simdi = Date.now();
     for (const a of liste) {

@@ -10,7 +10,9 @@
 tr.a-aktif.onaysiz td:first-child{box-shadow:inset 4px 0 0 var(--crit)}
 tr.a-aktif.onaysiz.o-y td:first-child{box-shadow:inset 4px 0 0 #e06a00}
 tr.a-dondu td{color:var(--mut)}
-tr.a-raf td{color:var(--mut);background:#fafbfd}
+tr.a-raf td{color:var(--mut);background:var(--yumusak2)}
+.tasma{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){tr.a-aktif.onaysiz.kritik td{animation:none}}
 @keyframes yan{50%{background:var(--bad-bg)}}
 tr.a-aktif.onaysiz.kritik td{animation:yan 2s infinite}
 .yap{font-size:12.5px;color:var(--mut)}
@@ -20,12 +22,12 @@ tr.a-aktif.onaysiz.kritik td{animation:yan 2s infinite}
 <header class="ust"></header>
 <main class="sayfa">
   <div id="sel"></div>
-  <div class="kart"><h2>Etkin alarmlar <small id="aOzet"></small><span style="flex:1"></span><button class="btn kucuk" id="hepsiOnay">Görülenlerin hepsini onayla</button></h2>
-    <table class="t"><thead><tr><th>Öncelik</th><th>Ünite</th><th>Alarm</th><th class="num">Değer</th><th>Geldi</th><th>Durum</th><th></th></tr></thead><tbody id="aTb"></tbody></table>
+  <div class="kart"><h2>Etkin alarmlar <small id="aOzet"></small><span style="flex:1"></span><button class="btn kucuk" id="hepsiOnay">Listedeki onaysızların hepsini onayla</button></h2>
+    <div class="tasma"><table class="t"><thead><tr><th>Öncelik</th><th>Ünite</th><th>Alarm</th><th class="num">Değer</th><th>Geldi</th><th>Durum</th><th></th></tr></thead><tbody id="aTb"></tbody></table></div>
     <p class="ipucu">Onaylamak alarmı susturmaz, yalnız "gördüm" demektir; koşul sürdükçe alarm listede kalır. Koşul kalkan ama onaylanmamış alarm "düzeldi · onay bekliyor" olarak listede kalır. Rafa kaldırma bilinen bir arızayı belirli süre gizler (en çok 24 saat).</p></div>
   <div class="kart"><h2>Ünite blokajı <small>boş bunker, temizlikteki oda: o ünitenin alarmları değerlendirilmez; en çok 72 saat, ünitede program başlayınca kendiliğinden kalkar</small></h2>
     <div id="bloklar"></div>
-    <div class="satir" style="margin-top:8px" id="blokEkle"><select id="bUnite"></select><input id="bNeden" placeholder="Neden (ör. bunker boş)" style="width:260px"><select id="bSaat"><option value="8">8 saat</option><option value="24" selected>24 saat</option><option value="72">72 saat</option></select><button class="btn ghost" id="bBtn">Blokla</button></div></div>
+    <div class="satir" style="margin-top:8px" id="blokEkle"><select id="bUnite" aria-label="Ünite"></select><input id="bNeden" placeholder="Neden (ör. bunker boş)" style="width:260px" aria-label="Blokaj nedeni"><select id="bSaat"><option value="8">8 saat</option><option value="24" selected>24 saat</option><option value="72">72 saat</option></select><button class="btn ghost" id="bBtn">Blokla</button></div></div>
   <div class="kart"><h2>Alarm geçmişi <small>son 200 olay; tamamı saha bilgisayarında kayit/alarmlar-AY.jsonl</small><span style="flex:1"></span><select id="gOnc" aria-label="Öncelik"><option value="">Bütün öncelikler</option><option value="kritik">Kritik</option><option value="yuksek">Yüksek</option><option value="orta">Orta</option><option value="dusuk">Düşük</option></select><input type="search" id="gAra" placeholder="Ara (ünite, mesaj, kişi)"></h2>
     <div style="max-height:480px;overflow:auto"><table class="t"><thead><tr><th>Zaman</th><th>Olay</th><th>Öncelik</th><th>Mesaj</th><th>Kim</th></tr></thead><tbody id="gTb"></tbody></table></div></div>
   <div class="kart"><h2>Alarm kuralları <small id="kOzet"></small><span style="flex:1"></span><button class="btn ghost kucuk" id="kIndir">CSV indir</button><button class="btn kucuk" id="kDuzenle">Kuralları düzenle</button></h2>
@@ -53,7 +55,7 @@ function aktifCiz() {
     const s = sinyal(a.kod), sinif = `${a.raf ? 'a-raf' : a.durum === 'aktif' ? 'a-aktif' : 'a-dondu'}${a.onay ? '' : ' onaysiz'} ${a.oncelik === 'kritik' ? 'kritik' : 'o-y'}`;
     const durum = a.raf ? `<span class="etiket e-warn" title="${esc(a.raf.neden)} · ${esc(a.raf.kim)}">rafta · ${M.saat(a.raf.kadar)}'e kadar</span>`
       : `${a.durum === 'aktif' ? '<span class="etiket e-bad">etkin</span>' : '<span class="etiket e-ok">düzeldi · onay bekliyor</span>'} ${a.onay ? `<span class="etiket e-navy" title="${M.tarih(a.onay.t)}">onay: ${esc(a.onay.kim)}</span>` : '<span class="etiket e-mut">onaysız</span>'}`;
-    const btn = a.id.startsWith('BULUT:') || !op ? '' : `${a.onay ? '' : `<button class="btn kucuk" data-o="${esc(a.id)}">Onayla</button>`} ${a.raf ? `<button class="btn ghost kucuk" data-rd="${esc(a.id)}">Raftan indir</button>` : `<button class="btn ghost kucuk" data-r="${esc(a.id)}">Rafa kaldır</button>`}`;
+    const btn = a.id.startsWith('BULUT:') || !op ? '' : `${a.onay ? '' : `<button class="btn kucuk" data-o="${esc(a.id)}">Onayla</button>`} ${a.raf ? `<button class="btn ghost kucuk" data-rd="${esc(a.id)}">Raftan indir</button>` : a.durum === 'aktif' ? `<button class="btn ghost kucuk" data-r="${esc(a.id)}">Rafa kaldır</button>` : ''}`;
     return `<tr class="${sinif}"><td><span class="etiket o-${M.ONCELIK(a.oncelik)}">${ONC[a.oncelik] || esc(a.oncelik)}</span></td><td>${esc(a.unite)}</td><td>${esc(a.mesaj)}${a.yapilacak ? `<div class="yap">→ ${esc(a.yapilacak)}</div>` : ''}${a.tekrar ? `<div class="yap">${+a.tekrar}. kez geldi</div>` : ''}</td>
       <td class="num">${typeof a.deger === 'number' ? M.fmt(a.deger, s) : esc(KAL[a.deger] || a.deger || '')}</td><td style="white-space:nowrap">${M.tarih(a.geldi)}${a.gitti ? `<div class="yap">kalktı ${M.saat(a.gitti)}</div>` : ''}</td><td>${durum}</td><td style="white-space:nowrap">${btn}</td></tr>`;
   }).join('') : '<tr><td colspan="7" class="yok">Etkin alarm yok.</td></tr>';
@@ -67,17 +69,27 @@ function aktifCiz() {
     if (v) M.komut('alarm-raf', { id: a.id, ...v });
   });
 }
-$('hepsiOnay').onclick = async () => { const r = await M.komut('alarm-onayla', { id: '*' }); if (r.ok) M.tost(`${r.j.sayi} alarm onaylandı`, 'ok'); };
+$('hepsiOnay').onclick = async () => {
+  const n = (M.durum.alarmlar.aktif || []).filter(a => !a.onay && !a.raf && !String(a.id).startsWith('BULUT:')).length;
+  if (!await M.kutu({ baslik: `${n} alarm onaylansın mı?`, govde: '<p>Onay "gördüm" demektir; alarmları susturmaz. Rafa kaldırılmış alarmlar onaylanmaz. Kim, ne zaman kaydedilir.</p>', dugmeler: [{ etiket: 'Vazgeç', sinif: 'ghost', deger: false }, { etiket: `${n} alarmı onayla`, deger: true }] })) return;
+  const r = await M.komut('alarm-onayla', { id: '*' }); if (r.ok) M.tost(`${r.j.sayi} alarm onaylandı`, 'ok');
+};
 
 function blokCiz() {
   const B = M.durum.alarmlar.bloklar || {}, op = M.rol('operator');
   $('bloklar').innerHTML = Object.keys(B).length ? `<table class="t"><tbody>${Object.entries(B).map(([u, b]) => `<tr><td><b>${esc(u)}</b></td><td>${esc(b.neden)}</td><td>${esc(b.kim)} · ${M.tarih(b.t)}${b.kadar ? ` · <b>${M.tarih(b.kadar)}</b>'e kadar` : ''}</td><td>${op ? `<button class="btn ghost kucuk" data-u="${esc(u)}">Blokajı kaldır</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="yok">Blokajlı ünite yok.</p>';
   $('bloklar').querySelectorAll('[data-u]').forEach(b => b.onclick = () => M.komut('alarm-blok', { unite: b.dataset.u, blok: false }));
   const us = [...new Set(M.durum.harita.sinyaller.map(s => M.unite(s.kod)).filter(u => u !== 'SYS' && !B[u]))];
-  $('bUnite').innerHTML = us.map(u => `<option>${esc(u)}</option>`).join('');
+  const sec = $('bUnite').value;
+  $('bUnite').innerHTML = us.map(u => `<option${u === sec ? ' selected' : ''}>${esc(u)}</option>`).join('');
   $('blokEkle').classList.toggle('gizli', !op);
 }
-$('bBtn').onclick = async () => { const r = await M.komut('alarm-blok', { unite: $('bUnite').value, blok: true, neden: $('bNeden').value, saat: +$('bSaat').value }); if (r.ok) $('bNeden').value = ''; };
+$('bBtn').onclick = async () => {
+  const u = $('bUnite').value, saat = +$('bSaat').value, n = (M.durum.alarmlar.aktif || []).filter(a => a.unite === u).length;
+  if ($('bNeden').value.trim().length < 3) { M.tost('Blokaj nedeni yazın (ör. bunker boş)', 'bad'); return; }
+  if (!await M.kutu({ baslik: `${u} alarmları ${saat} saat değerlendirilmesin mi?`, govde: `<p>${n ? `Şu an ${n} alarm listeden kalkacak. ` : ''}Bu sürede ${esc(u)} için yeni alarm gelmez. Ünitede program başlayınca blokaj kendiliğinden kalkar.</p><p class="ipucu">Neden: ${esc($('bNeden').value)}</p>`, dugmeler: [{ etiket: 'Vazgeç', sinif: 'ghost', deger: false }, { etiket: `${u} blokla`, sinif: 'tehlike', deger: true }] })) return;
+  const r = await M.komut('alarm-blok', { unite: u, blok: true, neden: $('bNeden').value, saat }); if (r.ok) $('bNeden').value = '';
+};
 
 function gecmisCiz() {
   const q = $('gAra').value.trim().toLocaleLowerCase('tr');
@@ -110,8 +122,17 @@ $('kDuzenle').onclick = async () => {
   };
   M.kutu({ baslik: 'Alarm kurallarını düzenle', govde: d, dugmeler: [{ etiket: 'Kapat', sinif: 'ghost', deger: null }] });
   const alt = d.closest('dialog').querySelector('.alt');
-  const b1 = document.createElement('button'); b1.className = 'btn ghost'; b1.textContent = 'Kontrol et'; b1.onclick = () => dene('dene');
-  const b2 = document.createElement('button'); b2.className = 'btn'; b2.textContent = 'Yükle'; b2.onclick = async () => { const x = await dene('uygula'); if (x.kod === 409 && confirm('Hatalı satırlar atlanarak yüklensin mi?')) dene('uygula', true); };
+  const b1 = document.createElement('button'); b1.className = 'btn ghost'; b1.textContent = 'Kontrol et';
+  const b2 = document.createElement('button'); b2.className = 'btn'; b2.textContent = 'Yükle'; b2.disabled = true; b2.title = 'Önce Kontrol et';
+  let denenen = null;
+  b1.onclick = async () => { const x = await dene('dene'); denenen = x.ok ? d.querySelector('#kMetin').value : null; b2.disabled = !denenen; };
+  d.querySelector('#kMetin').addEventListener('input', () => { b2.disabled = true; });
+  b2.onclick = async () => {
+    if (d.querySelector('#kMetin').value !== denenen) { b2.disabled = true; return; }
+    const hatali = (d.querySelector('#kSonuc').textContent.match(/(\d+) kural/) || [])[1];
+    if (!await M.kutu({ baslik: 'Alarm kuralları yüklensin mi?', govde: `<p>${hatali || '?'} kural yüklenecek; eski dosya yedeklenir. Hatalı satırlar varsa atlanır.</p>`, dugmeler: [{ etiket: 'Vazgeç', sinif: 'ghost', deger: false }, { etiket: 'Yükle', deger: true }] })) return;
+    const x = await dene('uygula'); if (x.kod === 409) await dene('uygula', true); b2.disabled = true;
+  };
   alt.prepend(b1); alt.append(b2);
 };
 

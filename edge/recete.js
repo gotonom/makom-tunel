@@ -41,10 +41,11 @@ class Receteler {
     catch (e) { this.olay('hata', `Reçeteler diske yazılamadı: ${e.message}`); throw e; }
     this.surum++; this.dinleyici();
   }
-  pYaz() {
+  // sessiz: yalnız geçen süre değiştiyse dosyaya yazılır, panellere ve buluta "reçeteler değişti" duyurulmaz
+  pYaz(sessiz) {
     try { K.yaz(this.pDosya, JSON.stringify(this.programlar, null, 1)); }
     catch (e) { this.olay('hata', `Program durumu diske yazılamadı: ${e.message}`); }
-    this.surum++; this.dinleyici();
+    if (!sessiz) { this.surum++; this.dinleyici(); }
   }
   // PLC yeniden bağlandı: PLC açılışta kendi kayıtlı değerleriyle gelmiş olabilir; programlar hedeflerini yeniden yazar
   // ve bir dakika boyunca farkı "elle değişiklik" saymaz
@@ -216,8 +217,8 @@ class Receteler {
       if (hata !== p.hata) { if (hata) this.olay('uyari', `${unite} programı yazamadı: ${hata} (sonraki turda tekrar denenecek)`); p.hata = hata; degisti = true; }
     }
     this.monoSon = monoSimdi;
-    for (const p of Object.values(this.programlar)) if (p.durum === 'calisiyor') degisti = true;   // geçen süre kalıcı olsun
     if (degisti) this.pYaz();
+    else if (Object.values(this.programlar).some(p => p.durum === 'calisiyor')) this.pYaz(true);   // geçen süre kalıcı olsun
   }
   // Çalışan programın bir parametresi elle değiştirildi: program o parametreyi bırakır (operatör "programa geri ver" diyene kadar)
   elleIsaretle(unite, kod, deger, kim, plcden) {

@@ -101,12 +101,16 @@ function okuMetin(metin, { tabani = 0 } = {}) {
       return;
     }
     const r = {}; baslik.forEach((k, j) => { if (r[k] == null || r[k] === '') r[k] = h[j] ?? ''; });
-    const n = i + 1, kod = (r.kod || '').trim();
-    if (!kod) return;
+    const n = i + 1, hamKod = (r.kod || '').trim();
+    if (!hamKod) return;
+    // "B1 Sıcaklık" gibi adlar: boşluk → -, Türkçe harf → Latin (kodlar adreste, desenlerde ve dosya adlarında kullanılır)
+    const kod = hamKod.replace(/[çÇğĞıİöÖşŞüÜ]/g, c => ({ ç: 'c', Ç: 'C', ğ: 'g', Ğ: 'G', ı: 'i', İ: 'I', ö: 'o', Ö: 'O', ş: 's', Ş: 'S', ü: 'u', Ü: 'U' })[c]).replace(/\s+/g, '-');
+    if (kod !== hamKod && /^[A-Za-z0-9_.\-]{1,60}$/.test(kod)) uyarilar.push(`Satır ${n}: "${hamKod}" kodu "${kod}" olarak kullanıldı`);
     if (!/^[A-Za-z0-9_.\-]{1,60}$/.test(kod)) { hatalar.push(`Satır ${n}: kod "${kod}" yalnız harf, rakam, - _ . içerebilir`); return; }
 
     // adres: 101 / 40001 / 400001 / 110.3 / 40010.3
     let adresHam = String(r.adres || '').trim().replace(/\s/g, '');
+    if (/^\d{1,3},\d{3}$/.test(adresHam)) { uyarilar.push(`Satır ${n} (${kod}): adres "${adresHam}" binlik ayraçlı okundu: ${adresHam.replace(',', '')}`); adresHam = adresHam.replace(',', ''); }
     let bit = null;
     const bm = adresHam.match(/^(\d+)[.:/](\d{1,2})$/);
     if (bm) { adresHam = bm[1]; bit = +bm[2]; if (bit > 15) { hatalar.push(`Satır ${n} (${kod}): bit ${bit} 0–15 arasında olmalı`); return; } }

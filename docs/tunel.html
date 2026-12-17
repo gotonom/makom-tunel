@@ -1139,11 +1139,13 @@ function liveApply(a){
   s.tIn = v('IN-T5') ?? NaN; s.tExh = v('IN-T6') ?? NaN; s.tRet = v('IN-T7') ?? NaN; s.tOut = v('IN-T8') ?? NaN; s.rhOut = v('IN-RH1') ?? NaN;
   s.o2 = v('IN-O1') ?? NaN; s.nh3m = v('IN-N1') ?? NaN;
   const fa = v('IN-F1-A'), fb = v('IN-F1-B'); s.fan = Math.max(fa ?? 0, fb ?? 0);
-  const da = v('IN-D-A-FB'); s.f = da != null ? da/100 : 0;
+  const da = v('IN-D-A-FB'); s.f = da != null ? da/100 : 0; LIVE.donus = v('IN-D-B-FB');
+  if (window.MakomBar && MakomBar.veriGeldi) MakomBar.veriGeldi(a);
   // etap ve hedefler: PLC parametreleri ve reçete programı
   const p = (LIVE.programlar || {})[u], etap = v('PAR-ETAP');
-  let st = ETAP_SAYFA[etap] ?? s.stage;
+  let st = ETAP_SAYFA[etap] ?? 0;
   if (etap === 4 && p && /iniş|soğu/i.test(p.adimAd || '')) st = 3;
+  LIVE.etapYok = etap == null || etap === 6 || etap === 0;
   s.stage = st;
   const ts = p && p.durum !== 'bitti' ? (p.gecenMs || 0)/3600000 : 0;
   s.t = p ? Math.max(ts, (Date.now() - p.baslangic)/3600000) : ts; s.stageStart = s.t - ts; s.done = {}; s.hold = !!(p && p.donmus);
@@ -1156,7 +1158,8 @@ function liveApply(a){
     auto: v('IN-AUTO'), program: p, etap, remote: gv('SYS-IN-REMOTE') === 1 };
   // alarmlar: servisin alarm motorundan
   const al = (LIVE.alarmlar || []).filter(x => x.unite === u && !x.raf);
-  s.alarms = al.map(x => ({ k: x.id, sev: ONC_SEV[x.oncelik] || 'warn', msg: x.mesaj, resp: x.yapilacak || '—', geldi: x.geldi }));
+  s.alarms = al.map(x => ({ k: x.id, sev: ONC_SEV[x.oncelik] || 'warn', msg: x.mesaj, resp: x.yapilacak || '—', geldi: x.geldi, dondu: x.durum !== 'aktif' }));
+  LIVE.hmin = hmin; LIVE.hmax = hmax;
   s.since = {}; s.alarms.forEach(x => s.since[x.k] = 0);
   render(); liveRender();
   if (window.MakomBar) { MakomBar.komutKart($('manualPanel'), u, TUNEL_KOMUT, LIVE.durum); MakomBar.komutGuncelle(a, u); }
@@ -1167,14 +1170,20 @@ const TUNEL_KOMUT = [
   { ad:'Taze hava damperi', tur:'yuzde', kod:'OUT-D-A', geri:'IN-D-A-APP' }, { ad:'Dönüş damperi', tur:'yuzde', kod:'OUT-D-B', geri:'IN-D-B-APP' },
 ];
 // render() simülasyon formülleriyle çizer; canlıda ölçülen değerler üzerine yazılır
+const v_min = () => LIVE.hmin, v_max = () => LIVE.hmax;
 function liveRender(){
   const L = s.live || {}, H = hide, nf = x => x == null ? '—' : fmt(x, 0);
   setT('k-flow', H ? '—' : nf(L.q)); setT('k-flow-sub', `ölçülen hava debisi · %100 = 18.000 m³/h · hat başı ${L.q == null ? '—' : fmt(L.q/PIPES, 0)} m³/h`);
   setT('k-pow', H ? '—' : fmt(L.kw, 1)); setT('k-pow-sub', 'iki fanın ölçülen anlık gücü (sürücüden)');
   setT('k-energy', H ? '—' : fmt(L.kwh, 0)); setT('k-energy-sub', 'iki fanın enerji sayacı (sürücüden)');
   setV('v-pin', L.p, 'Pa', 0);
+  setV('v-rdamp', LIVE.donus, '%', 0);
+  setT('k-vel', L.q == null ? '—' : fmt(L.q/3600/(Math.PI*(HDR_D/2)**2), 1)); setT('k-vel-sub', `ölçülen debiden · Ø800 ana flanş`);
+  setT('c-in-rt', '—'); setT('c-cp-rt', '—');
+  if (s.inletSp != null) setT('c-in-sp', `${fmt(v_min(), 1)}–${fmt(v_max(), 1)}`);
+  if (LIVE.etapYok) { STAGES.forEach((st, i) => { $('stg-' + i).classList.remove('active', 'done'); setT('rs-' + i, ''); }); }
   const p = L.program;
-  setT('actStage', p && p.durum !== 'bitti' ? `${(STAGES[s.stage].short || STAGES[s.stage].name)} · ${p.adimAd}` : (STAGES[s.stage].short || STAGES[s.stage].name) + (L.etap === 6 ? ' (Faz III)' : ''));
+  setT('actStage', L.etap === 6 ? `MİSEL GELİŞİMİ (FAZ III)${p && p.durum !== 'bitti' ? ' · ' + p.adimAd : ''}` : L.etap == null ? 'ETAP OKUNMUYOR (PAR-ETAP)' : L.etap === 0 ? 'BOŞ / ETAP YOK' : p && p.durum !== 'bitti' ? `${(STAGES[s.stage].short || STAGES[s.stage].name)} · ${p.adimAd}` : (STAGES[s.stage].short || STAGES[s.stage].name));
   setT('elapsed', p ? long(s.t) : '— (program yok)');
   setT('stageTime', p ? short((p.gecenMs || 0)/3600000) : '—');
   setT('stagePlan', p && p.kalanMs != null ? `kalan ${short(p.kalanMs/3600000)}` : p ? 'süre yok' : 'program yok');
@@ -1185,7 +1194,7 @@ function liveRender(){
   sc.classList.toggle('fault', fault); sc.classList.toggle('stopped', !fault && !L.run); sc.classList.remove('idle');
   setT('statusText', !LIVE.bag ? 'CANLI • PLC BAĞLANTISI YOK' : L.flt ? 'CANLI • SÜRÜCÜ ARIZASI' : L.auto === 0 ? 'CANLI • PANO MANUEL' : `CANLI • FAN ${L.run ? 'ÇALIŞIYOR' : 'KAPALI'}`);
   $('alList').innerHTML = s.alarms.length
-    ? s.alarms.map(a => `<li class="${a.sev}"><i class="sev ${a.sev}">${{crit:'KRİTİK',warn:'UYARI',info:'BİLGİ'}[a.sev]}</i><b>${esc(a.msg)}</b><small class="num">${new Date(a.geldi).toLocaleTimeString('tr-TR',{hour12:false})}</small><span>Yapılacak: ${esc(a.resp)}</span></li>`).join('')
+    ? s.alarms.map(a => `<li class="${a.sev}"><i class="sev ${a.sev}">${{crit:'KRİTİK',warn:'UYARI',info:'BİLGİ'}[a.sev]}</i><b>${esc(a.msg)}</b><small class="num">${new Date(a.geldi).toLocaleTimeString('tr-TR',{hour12:false})}${a.dondu ? ' · düzeldi, onay bekliyor' : ''}</small><span>Yapılacak: ${esc(a.resp)}</span></li>`).join('')
     : `<li class="none">${LIVE.bag ? 'Aktif alarm yok.' : 'PLC bağlantısı yok, alarm okunamıyor.'}</li>`;
 }
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);

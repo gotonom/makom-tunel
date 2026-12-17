@@ -24,12 +24,16 @@
   .mk-komut button.ac{background:#fff;color:#0a2463}.mk-komut button.dur{background:#c0262d;border-color:#c0262d}
   .mk-komut button:disabled{opacity:.45;cursor:not-allowed}
   .mk-komut .uyar{background:#fff1dc;color:#7a4a00;border-radius:8px;padding:6px 10px;font-size:12.5px;margin-bottom:10px}
-  .mk-komut .ok{color:#1b7f4b}.mk-komut .bad{color:#c0262d}`;
+  .mk-komut .ok{color:#1b7f4b}.mk-komut .bad{color:#c0262d}
+  .mk-bant{position:sticky;top:41px;z-index:59;padding:7px 14px;font:600 13px system-ui,-apple-system,"Segoe UI",sans-serif;background:#fde7e8;color:#a1141b}
+  .mk-bant.sari{background:#fff1dc;color:#7a4a00}
+  body.mk-bayat .wrap{opacity:.5;filter:grayscale(1)}`;
   document.head.appendChild(st);
-  const SAY = [['/tesis', 'Genel bakış'], ['/bunker.html', 'Bunker'], ['/tunel.html', 'Tünel'], ['/oda.html', 'Odalar'], ['/alarmlar', 'Alarmlar'], ['/ayarlar', 'Ayarlar'], ['/sinyaller', 'Sinyaller']];
+  const SAY = [['/tesis', 'Genel bakış'], ['/bunker.html', 'Bunker'], ['/tunel.html', 'Tünel'], ['/oda.html', 'Odalar'], ['/alarmlar', 'Alarmlar'], ['/ayarlar', 'Ayarlar ve reçeteler'], ['/sinyaller', 'Sinyaller'], ['/baglanti', 'Bağlantı ve harita']];
   let bar;
   window.MakomBar = {
     kur(durum) {
+      this.durum = durum || this.durum;
       if (bar) return;
       bar = document.createElement('nav'); bar.className = 'mk-bar'; bar.setAttribute('aria-label', 'Canlı sayfalar');
       const yol = location.pathname.replace(/\/$/, '');
@@ -70,7 +74,12 @@
         else {
           const r = e.querySelector('input[type=range]'), n = e.querySelector('input[type=number]');
           r.oninput = () => { n.value = r.value; e.dataset.dokundu = '1'; }; n.oninput = () => { r.value = n.value; e.dataset.dokundu = '1'; };
-          e.querySelector('button').onclick = () => gonder(+n.value);
+          e.querySelector('button').onclick = async () => {
+            const deger = Number(String(n.value).replace(',', '.'));
+            if (n.value === '' || !Number.isFinite(deger) || deger < 0 || deger > 100) { du.className = 'du bad'; du.textContent = '0–100 arasında bir değer girin'; return; }
+            await gonder(deger, `${unite} · ${t.ad}: %${deger} yazılsın mı?`);
+            delete e.dataset.dokundu;   // yazıldıktan sonra kaydırıcı yine PLC'deki hedefi izler
+          };
         }
       });
       this.tanim = tanim;
@@ -80,17 +89,42 @@
       const v = kod => { const x = a.d[`${unite}-${kod}`]; return x && x[2] === 'iyi' ? x[0] : null; };
       const rem = a.d['SYS-IN-REMOTE'], uyar = k.querySelector('.uyar');
       const uzaktan = rem && rem[2] === 'iyi' && rem[0] === 1;
-      uyar.hidden = uzaktan; uyar.textContent = 'PLC uzaktan kontrolde değil: komut yazılır ama PLC uygulamaz. Sinyaller sayfasından uzaktan kontrol isteyin.';
+      const bagli = a.baglanti && (a.baglanti.durum === 'bagli' || a.baglanti.durum === 'kismen');
+      uyar.hidden = uzaktan && bagli;
+      uyar.textContent = !bagli ? 'PLC bağlantısı yok: komut gönderilemez.' : 'PLC uzaktan kontrolde değil: komutlar kilitli. Sinyaller sayfasından uzaktan kontrol isteyin.';
+      k.querySelectorAll('button, input').forEach(x => { x.disabled = !(uzaktan && bagli); });
       this.tanim.forEach((t, i) => {
         const e = k.querySelector(`.ek[data-i="${i}"]`), du = e.querySelector('.du');
         if (e.dataset.son && Date.now() - e.dataset.son < 6000) return;   // komut mesajı biraz kalsın
         if (t.tur === 'bool') { const c = v(t.geri), h = v(t.kod); du.className = 'du'; du.textContent = `durum: ${c == null ? '—' : c ? 'çalışıyor' : 'duruyor'} · istek ${h == null ? '—' : h ? 'çalış' : 'dur'}`; }
         else {
-          const h = v(t.kod), g = t.geri ? v(t.geri) : null;
+          const h = v(t.kod), g = t.geri ? v(t.geri) : null, y = (a.yazmalar || {})[`${unite}-${t.kod}`];
           if (!e.dataset.dokundu && h != null) { e.querySelector('input[type=range]').value = h; e.querySelector('input[type=number]').value = Math.round(h); }
-          du.className = 'du'; du.textContent = `hedef ${h == null ? '—' : h.toLocaleString('tr-TR') + ' %'}${t.geri ? ` · PLC uyguluyor ${g == null ? '—' : g.toLocaleString('tr-TR') + ' %'}` : ''}`;
+          const durum = y && Date.now() - y.zaman < 120000 ? ({ uygulandi: ' · PLC uyguladı', farkli: ` · PLC farklı uyguluyor`, bekliyor: ' · doğrulanıyor', hata: ' · yazılamadı' }[y.durum] || '') : '';
+          du.className = 'du' + (y && y.durum === 'farkli' ? ' bad' : y && y.durum === 'uygulandi' && Date.now() - y.zaman < 120000 ? ' ok' : '');
+          du.textContent = `hedef ${h == null ? '—' : h.toLocaleString('tr-TR') + ' %'}${t.geri ? ` · PLC uyguluyor ${g == null ? '—' : g.toLocaleString('tr-TR') + ' %'}` : ''}${durum}`;
         }
       });
+    },
+    // Panelin canlı akışından her değer paketinde çağrılır: sistem durumu bandı ve veri bayatlama denetimi
+    veriGeldi(a) {
+      this.son = Date.now(); this.sonPaket = a;
+      if (!this.bayatZ) this.bayatZ = setInterval(() => this.bantCiz(), 1000);
+      this.bantCiz();
+    },
+    bantCiz() {
+      if (!bar) return;
+      let b = document.getElementById('mkBant');
+      if (!b) { b = document.createElement('div'); b.id = 'mkBant'; b.className = 'mk-bant'; b.setAttribute('role', 'status'); bar.after(b); }
+      const a = this.sonPaket || { d: {} }, sv = k => { const x = a.d[k]; return x && x[2] === 'iyi' ? x[0] : null; };
+      const bayat = Date.now() - (this.son || 0) > 5000, D = this.durum || {}, yazma = D.ayar && D.ayar.yazma;
+      document.body.classList.toggle('mk-bayat', bayat);
+      let m = '', sari = false;
+      if (bayat) m = `Veri güncel değil: son güncelleme ${new Date(this.son).toLocaleTimeString('tr-TR', { hour12: false })}. Ekrandaki değerler eski.`;
+      else if (a.baglanti && a.baglanti.durum === 'edge-yok') m = 'Saha bilgisayarı buluta bağlı değil; değerler gelmiyor.';
+      else if (sv('SYS-IN-ESTOP') === 1) m = 'ACİL STOP BASILI';
+      else if (yazma && sv('SYS-IN-SAFE') === 1) { m = 'PLC güvenli modda: bilgisayarın hedeflerini uygulamıyor.'; sari = true; }
+      b.hidden = !m; b.textContent = m; b.className = 'mk-bant' + (sari ? ' sari' : '');
     },
     alarmlar(aktif) {
       const e = document.getElementById('mkAl'); if (!e) return;

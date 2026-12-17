@@ -47,10 +47,14 @@ td.deg{min-width:150px}
 .cb{width:54px;height:6px;border-radius:3px;background:var(--uzeri);overflow:hidden;flex:0 0 auto}.cb i{display:block;height:100%;background:#2f6fed;border-radius:3px}
 .led{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--line);box-shadow:inset 0 -1px 1px rgba(0,0,0,.2)}.led.on{background:#2fbf6b;box-shadow:0 0 6px rgba(47,191,107,.7)}
 .tur{font-size:10.5px;font-weight:700;letter-spacing:.04em;padding:2px 6px;border-radius:5px;color:#fff}
-.t-di{background:#3a8ee6}.t-do{background:#d98a00}.t-ai{background:#1f9d57}.t-ao{background:#8a55d6}.t-par{background:#6b7a99}
+.t-di{background:#1f66b8}.t-do{background:#9a5a00}.t-ai{background:#17723f}.t-ao{background:#6b3fb0}.t-par{background:#55617a}
 .kal{font-size:11.5px;padding:2px 8px;border-radius:10px;white-space:nowrap}
 .k-iyi{background:var(--ok-bg);color:var(--ok)}.k-gecersiz,.k-adres-yok,.k-plc-yok{background:var(--bad-bg);color:var(--crit)}.k-okunamadi,.k-baglanti-yok{background:var(--warn-bg);color:var(--warn)}.k-yok{background:var(--mut-bg);color:var(--mut)}
 td.zm{color:var(--mut);font-size:12px;white-space:nowrap}
+td.k .mad{display:none;color:var(--mut);font-size:11.5px;font-family:ui-monospace,Menlo,monospace}
+tr.s.sapan td.k .kod{color:var(--crit);font-weight:700}
+.cekmece:not(.acik){visibility:hidden}
+#refBtn.var{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
 tr.s.flas td{animation:fl 1.6s ease-out}@keyframes fl{0%{background:var(--flash)}100%{background:transparent}}
 tr.s.yeni td.zm{color:var(--warn);font-weight:600}
 .yan .kart{margin-bottom:12px}
@@ -67,7 +71,7 @@ dl.bilgi{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-
 @media (max-width:760px){
   .arac{position:static}.arac input[type=search]{width:100%}.arac .say{margin-left:0}
   table.sg .gz{display:none}
-  td.k .ac{max-width:160px}td.deg{min-width:0}.cb{display:none}
+  td.k .ac{max-width:160px}td.deg{min-width:0}.cb{display:none}td.k .mad{display:block}
   .ozet{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.oz{padding:7px 9px}.oz b{font-size:17px}.oz span{display:none}.oz small{font-size:10px}
   table.sg td,table.sg th{padding:6px 7px}.dg b{min-width:0}
 }
@@ -81,7 +85,8 @@ dl.bilgi{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-
     <input type="search" id="ara" placeholder="Kod, açıklama veya adres ara  ( / )" aria-label="Sinyal ara">
     <select id="unite" aria-label="Ünite"><option value="">Bütün üniteler</option></select>
     <span class="seg" id="turSeg" role="group" aria-label="Tür"><button data-v="" class="secili">Tümü</button><button data-v="di">DI</button><button data-v="do">DO</button><button data-v="ai">AI</button><button data-v="ao">AO</button><button data-v="par">Param</button></span>
-    <span class="seg" id="kalSeg" role="group" aria-label="Durum"><button data-v="" class="secili">Hepsi</button><button data-v="sorun">Sorunlu</button><button data-v="degisen">Son 10 sn değişen</button><button data-v="yaz">Yazılabilir</button></span>
+    <span class="seg" id="kalSeg" role="group" aria-label="Durum"><button data-v="" class="secili">Her durum</button><button data-v="sorun">Sorunlu</button><button data-v="degisen">Son 10 sn değişen</button><button data-v="ref" id="refSeg" disabled title="Önce Referans al">Referanstan sapan</button><button data-v="yaz">Yazılabilir</button></span>
+    <button class="btn ghost kucuk" id="refBtn" title="Şu anki değerleri kaydeder; sonra yalnız bunlardan ayrılan sinyaller süzülebilir (loop check)">Referans al</button>
     <span class="say" id="say"></span>
   </div>
   <div class="duzen">
@@ -89,7 +94,7 @@ dl.bilgi{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-
     <aside class="yan">
       <div class="kart"><h2>PLC</h2><dl class="bilgi" id="bilgi"></dl>
         <div class="satir" id="uzaktan" style="margin-top:12px"></div>
-        <p class="ipucu">Loop check: sahada probu ısıtın, fanı çalıştırın; doğru satır yanıp sönmeli. "Son 10 sn değişen" süzgeci yalnız hareket eden sinyalleri gösterir.</p></div>
+        <p class="ipucu">Loop check: önce <b>Referans al</b>, sonra sahada probu ısıtın ya da fanı çalıştırın ve "Referanstan sapan" süzgecini seçin; yalnız gerçekten değişen satırlar kalır. Analog değerlerde küçük gürültü değişim sayılmaz.</p></div>
       <div class="kart"><h2>Olaylar</h2><ul id="olaylar"></ul></div>
     </aside>
   </div>
@@ -129,29 +134,45 @@ function kur() {
     if (u !== g) {
       g = u; const tr = document.createElement('tr'); tr.className = 'g' + (kapali.has(u) ? ' kapali' : ''); tr.dataset.u = u;
       tr.innerHTML = `<td colspan="7"><i>▾</i><b>${esc(u)}</b><span class="n"></span><span class="sor"></span></td>`;
-      tr.onclick = () => { kapali.has(u) ? kapali.delete(u) : kapali.add(u); tr.classList.toggle('kapali'); suz(); };
+      tr.tabIndex = 0; tr.setAttribute('aria-expanded', String(!kapali.has(u)));
+      tr.onclick = () => { kapali.has(u) ? kapali.delete(u) : kapali.add(u); tr.classList.toggle('kapali'); tr.setAttribute('aria-expanded', String(!kapali.has(u))); suz(); };
+      tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tr.onclick(); } };
       frag.appendChild(tr); gruplar.set(u, { tr, n: 0 });
     }
     const t = tur(s), ar = aralik(s);
     const tr = document.createElement('tr'); tr.className = 's'; tr.dataset.k = s.kod; tr.dataset.u = u; tr.tabIndex = 0;
-    tr.innerHTML = `<td class="k"><span class="kod">${esc(s.kod)}</span><span class="ac">${esc(s.aciklama)}${s.kart ? ` · ${esc(s.kart)}` : ''}</span></td>
+    tr.innerHTML = `<td class="k"><span class="kod">${esc(s.kod)}</span><span class="ac">${esc(s.aciklama)}${s.kart ? ` · ${esc(s.kart)}` : ''}</span><span class="mad">${esc(ALAN[s.alan])} ${esc(s.adres)}</span></td>
       <td class="gz"><span class="tur t-${t}">${TUR_AD[t]}</span></td><td class="gz num kod">${esc(ALAN[s.alan])} ${esc(s.adres)}</td><td class="gz num h kod">—</td>
       <td class="deg"><div class="dg">${s.tip === 'bool' ? '<span class="led"></span>' : ar ? '<span class="cb"><i style="width:0"></i></span>' : ''}<b>—</b></div></td>
       <td><span class="kal k-yok">${KAL.yok}</span></td><td class="gz zm">—</td>`;
-    tr.onclick = () => ac(s.kod); tr.onkeydown = e => { if (e.key === 'Enter') ac(s.kod); };
+    tr.onclick = () => ac(s.kod); tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ac(s.kod); } };
     frag.appendChild(tr);
-    satirlar.set(s.kod, { s, t, ar, tr, h: tr.querySelector('.h'), b: tr.querySelector('.dg b'), led: tr.querySelector('.led'), cb: tr.querySelector('.cb i'), k: tr.querySelector('.kal'), zm: tr.querySelector('.zm'), son: 0, kalite: 'yok', ara: (s.kod + ' ' + s.aciklama + ' ' + s.adres + ' ' + (s.kart || '')).toLocaleLowerCase('tr') });
+    satirlar.set(s.kod, { s, t, ar, tr, h: tr.querySelector('.h'), b: tr.querySelector('.dg b'), led: tr.querySelector('.led'), cb: tr.querySelector('.cb i'), k: tr.querySelector('.kal'), zm: tr.querySelector('.zm'), son: 0, kalite: 'yok', ara: [s.kod, s.aciklama, s.adres, `${ALAN[s.alan]} ${s.adres}`, s.protokol, s.bit == null ? `${{ coil: 0, di: 1, ir: 3, hr: 4 }[s.alan]}${String(s.protokol + 1).padStart(4, '0')}` : '', s.kart || ''].join(' ').toLocaleLowerCase('tr'), metin: '', hamM: '' });
     gruplar.get(u).n++;
   }
   tb.appendChild(frag);
   if (!H.sinyaller.length) tb.innerHTML = '<tr><td colspan="7" class="bos">Haritada sinyal yok. Bağlantı ve harita sayfasından yükleyin.</td></tr>';
   guncelle(); suz();
-  if (secKod && satirlar.has(secKod)) ac(secKod, true);
+  const derin = decodeURIComponent(location.hash.slice(1));
+  if (secKod && satirlar.has(secKod)) ac(secKod);
+  else if (derin && satirlar.has(derin) && !kur.oldu) { ac(derin); satirlar.get(derin).tr.scrollIntoView({ block: 'center' }); }
+  kur.oldu = true;
 }
+addEventListener('hashchange', () => { const k = decodeURIComponent(location.hash.slice(1)); if (k && satirlar.has(k) && k !== secKod) { ac(k); satirlar.get(k).tr.scrollIntoView({ block: 'center' }); } });
 
+let referans = null;
+// referanstan sapma: dijitalde farklı değer, analogda aralığın %1'i ya da 3 sayım (hangisi büyükse)
+function sapti(r, v) {
+  if (!referans || !v || v[2] !== 'iyi' || !referans.has(r.s.kod)) return false;
+  const ref = referans.get(r.s.kod); if (ref == null) return true;
+  if (r.s.tip === 'bool') return v[0] !== ref;
+  const esik = Math.max(3 * Math.abs(r.s.olcek || 1), r.ar ? (r.ar[1] - r.ar[0]) * 0.01 : 0);
+  return Math.abs(v[0] - ref) >= esik;
+}
+const yaz1 = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 function guncelle() {
-  const a = M.durum, simdi = Date.now();
-  let iyi = 0, sorun = 0, degisen = 0;
+  const a = M.durum, simdi = Date.now(), flas = [];
+  let iyi = 0, sorun = 0, degisen = 0, sapan = 0;
   const grupSorun = new Map();
   for (const [kod, r] of satirlar) {
     const v = a.d[kod];
@@ -159,41 +180,51 @@ function guncelle() {
     if (kalite === 'iyi') iyi++; else if (kalite !== 'yok') { sorun++; grupSorun.set(r.tr.dataset.u, (grupSorun.get(r.tr.dataset.u) || 0) + 1); }
     if (degisti && simdi - degisti < 10000) degisen++;
     if (r.kalite !== kalite) { r.k.className = 'kal k-' + kalite; r.k.textContent = KAL[kalite] || kalite; r.k.title = (v && v[4]) || ''; r.kalite = kalite; }
-    r.h.textContent = ham == null ? '—' : r.s.birim === 'bit' ? (ham >>> 0).toString(2).padStart(16, '0') : String(ham);
-    if (r.led) { r.led.className = 'led' + (kalite === 'iyi' && deger ? ' on' : ''); r.b.textContent = kalite === 'iyi' ? (deger ? '1' : '0') : '—'; }
-    else { r.b.textContent = kalite === 'iyi' ? yazi(deger, r.s) : '—'; if (r.cb) r.cb.style.width = kalite === 'iyi' && r.ar ? Math.max(2, Math.min(100, (deger - r.ar[0]) / (r.ar[1] - r.ar[0]) * 100)) + '%' : '0'; }
+    yaz1(r.h, ham == null ? '—' : r.s.birim === 'bit' ? (ham >>> 0).toString(2).padStart(16, '0') : String(ham));
+    if (r.led) { const c = 'led' + (kalite === 'iyi' && deger ? ' on' : ''); if (r.led.className !== c) r.led.className = c; yaz1(r.b, kalite === 'iyi' ? (deger ? '1' : '0') : '—'); }
+    else { yaz1(r.b, kalite === 'iyi' ? yazi(deger, r.s) : '—'); if (r.cb) { const w = kalite === 'iyi' && r.ar ? Math.max(2, Math.min(100, (deger - r.ar[0]) / (r.ar[1] - r.ar[0]) * 100)).toFixed(0) + '%' : '0'; if (r.cb.style.width !== w) r.cb.style.width = w; } }
+    const sp = sapti(r, v); if (sp) sapan++; r.tr.classList.toggle('sapan', sp); r.sapan = sp;
     // yanıp sönme: dijital sinyalde her değişimde; analogda yalnız en az 5 sn durduktan sonra değişince (gürültü göz yormasın)
-    if (degisti && degisti !== r.son) { if (r.son && (r.s.tip === 'bool' || degisti - r.son > 5000)) { r.tr.classList.remove('flas'); void r.tr.offsetWidth; r.tr.classList.add('flas'); } r.son = degisti; }
+    if (degisti && degisti !== r.son) { if (r.son && !r.tr.hidden) flas.push(r.tr); r.son = degisti; }
     r.tr.classList.toggle('yeni', !!(degisti && simdi - degisti < 10000));
-    if (!r.tr.hidden) r.zm.textContent = once(degisti);
+    if (!r.tr.hidden) yaz1(r.zm, once(degisti));
   }
-  for (const [u, g] of gruplar) { g.tr.querySelector('.n').textContent = `${g.n} sinyal`; const n = grupSorun.get(u) || 0; const e = g.tr.querySelector('.sor'); e.textContent = n ? `${n} sorunlu` : ''; e.style.color = n ? 'var(--crit)' : ''; }
-  sayac = { iyi, sorun, degisen };
+  // yanıp sönme tek seferde yeniden başlatılır (satır başına düzen hesabı yapılmaz)
+  if (flas.length) { flas.forEach(t => t.classList.remove('flas')); void document.body.offsetWidth; flas.forEach(t => t.classList.add('flas')); }
+  for (const [u, g] of gruplar) { const n = grupSorun.get(u) || 0; const e = g.tr.querySelector('.sor'); e.textContent = n ? `${n} sorunlu` : ''; e.style.color = n ? 'var(--crit)' : ''; }
+  sayac = { iyi, sorun, degisen, sapan };
   ozet(); bilgi();
-  if (kalF === 'degisen' || kalF === 'sorun') suz();
+  if (kalF === 'degisen' || kalF === 'sorun' || kalF === 'ref') suz();
   if (secKod) cekmeceGuncelle();
 }
 
+// özet kutuları bir kez kurulur, her saniye yalnız yazıları değişir (odak ve tıklama kaybolmasın)
+const KUTU = [['sinyal', 'Sinyal'], ['iyi', 'Okunuyor'], ['sorun', 'Sorunlu', 'sorun'], ['degisen', 'Son 10 sn değişen', 'degisen'], ['tur', 'PLC turu'], ['yaz', 'Yazılabilir', 'yaz']];
 function ozet() {
-  const a = M.durum, n = satirlar.size, b = a.baglanti || {}, { iyi, sorun, degisen } = sayac;
+  const a = M.durum, n = satirlar.size, b = a.baglanti || {}, { iyi, sorun, degisen, sapan } = sayac;
+  if (!$('oz-sinyal')) {
+    $('ozet').innerHTML = KUTU.map(([id, ust, f]) => f ? `<button class="oz" id="oz-${id}" data-f="${f}"><small>${ust}</small><b></b><span></span></button>` : `<div class="oz" id="oz-${id}"><small>${ust}</small><b></b><span></span></div>`).join('');
+    $('ozet').querySelectorAll('button.oz').forEach(x => x.onclick = () => { kalF = kalF === x.dataset.f ? '' : x.dataset.f; segSec('kalSeg', kalF); suz(); ozet(); });
+  }
   const yazilir = [...satirlar.values()].filter(r => r.s.yazma === 'evet').length;
-  const tile = (cls, ust, deger, alt, f) => f !== undefined ? `<button class="oz ${cls}${kalF === f && f ? ' secili' : ''}" data-f="${f}"><small>${ust}</small><b>${deger}</b><span>${alt}</span></button>` : `<div class="oz ${cls}"><small>${ust}</small><b>${deger}</b><span>${alt}</span></div>`;
-  $('ozet').innerHTML = tile('', 'Sinyal', n.toLocaleString('tr-TR'), `${a.harita.istek} okuma isteği`)
-    + tile('iyi', 'Okunuyor', n ? `%${Math.round(iyi / n * 100)}` : '—', `${iyi} sinyal`)
-    + tile(sorun ? 'kotu' : 'iyi', 'Sorunlu', sorun, sorun ? 'göstermek için tıklayın' : 'sorun yok', 'sorun')
-    + tile('', 'Son 10 sn değişen', degisen, 'loop check için', 'degisen')
-    + tile(b.durum === 'bagli' ? 'iyi' : 'kotu', 'PLC turu', b.turMs != null && b.durum !== 'edge-yok' ? `${b.turMs} ms` : '—', { bagli: 'bağlı', kismen: 'kısmen bağlı', 'edge-yok': 'saha bilgisayarı yok', baglanamadi: 'bağlanamadı', koptu: 'koptu' }[b.durum] || b.durum || '')
-    + tile('', 'Yazılabilir', yazilir, M.yazma() ? 'yazma açık' : 'yazma kapalı', 'yaz');
-  $('ozet').querySelectorAll('button.oz').forEach(x => x.onclick = () => { kalF = kalF === x.dataset.f ? '' : x.dataset.f; segSec('kalSeg', kalF); suz(); ozet(); });
+  const kutu = (id, cls, deger, alt) => { const e = $('oz-' + id); const c = `oz ${cls}${e.dataset.f && kalF === e.dataset.f ? ' secili' : ''}`; if (e.className !== c) e.className = c; yaz1(e.querySelector('b'), String(deger)); yaz1(e.querySelector('span'), alt); };
+  kutu('sinyal', '', n.toLocaleString('tr-TR'), `${a.harita.istek} okuma isteği`);
+  kutu('iyi', 'iyi', n ? `%${Math.round(iyi / n * 100)}` : '—', `${iyi} sinyal`);
+  kutu('sorun', sorun ? 'kotu' : 'iyi', sorun, sorun ? 'göstermek için tıklayın' : 'sorun yok');
+  kutu('degisen', '', referans ? sapan : degisen, referans ? 'referanstan sapan' : 'gürültü sayılmaz');
+  kutu('tur', b.durum === 'bagli' ? 'iyi' : 'kotu', b.turMs != null && b.durum !== 'edge-yok' ? `${b.turMs} ms` : '—', { bagli: 'bağlı', kismen: 'kısmen bağlı', 'edge-yok': 'saha bilgisayarı yok', baglanamadi: 'bağlanamadı', koptu: 'koptu' }[b.durum] || b.durum || '');
+  kutu('yaz', '', yazilir, M.yazma() ? 'yazma açık' : 'yazma kapalı');
+  if (referans) $('oz-degisen').dataset.f = 'ref'; else $('oz-degisen').dataset.f = 'degisen';
 }
 function bilgi() {
   const D = M.durum, pd = D.plcDurum || [];
   const sv = k => { const x = D.d[k]; return x && x[2] === 'iyi' ? x[0] : null; };
   const hb = sv('SYS-IN-HB'), safe = sv('SYS-IN-SAFE'), rem = sv('SYS-IN-REMOTE');
-  $('bilgi').innerHTML = pd.map(p => `<dt>${esc(p.ad)}</dt><dd>${esc(p.host)}:${p.port} · birim ${p.birim_no} · <span class="etiket ${p.durum === 'bagli' ? 'e-ok' : 'e-bad'}">${{ bagli: 'bağlı', baglanamadi: 'bağlanamadı', koptu: 'koptu', bekliyor: 'bekleniyor' }[p.durum] || esc(p.durum)}</span></dd>`).join('')
+  const html = pd.map(p => `<dt>${esc(p.ad)}</dt><dd>${esc(p.host)}:${p.port} · birim ${p.birim_no} · <span class="etiket ${p.durum === 'bagli' ? 'e-ok' : 'e-bad'}">${{ bagli: 'bağlı', baglanamadi: 'bağlanamadı', koptu: 'koptu', bekliyor: 'bekleniyor' }[p.durum] || esc(p.durum)}</span>${p.hata ? `<br><small style="color:var(--crit)">${esc(p.hata)}</small>` : ''}</dd>`).join('')
     + `<dt>Canlılık</dt><dd>${hb ?? '—'}</dd><dt>Mod</dt><dd>${safe ? (D.ayar.yazma ? '<span class="etiket e-warn">güvenli mod</span>' : 'PLC kendi programında') : rem ? '<span class="etiket e-ok">uzaktan kontrol</span>' : 'yerel program'}</dd>`
     + `<dt>Yazma</dt><dd>${D.ayar.yazma ? '<span class="etiket e-warn">açık</span>' : 'kapalı (salt okunur)'}</dd><dt>Harita</dt><dd>${esc(D.harita.dosya)} · ${M.saat(D.harita.yuklendi)}</dd>`
     + (D.bulut === true ? '' : `<dt>Bulut</dt><dd>${D.bulutBag && D.bulutBag.durum === 'bagli' ? 'bağlı' : D.bulutBag && D.bulutBag.adres ? 'ulaşılamıyor' : 'kapalı'}</dd>`);
+  if ($('bilgi').innerHTML !== html) $('bilgi').innerHTML = html;
   const u = $('uzaktan');
   if (yaz && M.rol(D.bulut ? 'yonetici' : 'operator')) {
     if (!u.dataset.kurulu) {
@@ -211,17 +242,23 @@ function suz() {
   for (const r of satirlar.values()) {
     const u = r.tr.dataset.u, v = M.durum.d[r.s.kod];
     const g = (!q || r.ara.includes(q)) && (!un || u === un) && (!turF || r.t === turF)
-      && (!kalF || (kalF === 'sorun' ? r.kalite !== 'iyi' && r.kalite !== 'yok' : kalF === 'degisen' ? !!(v && v[3] && simdi - v[3] < 10000) : r.s.yazma === 'evet'));
+      && (!kalF || (kalF === 'sorun' ? r.kalite !== 'iyi' && r.kalite !== 'yok' : kalF === 'degisen' ? !!(v && v[3] && simdi - v[3] < 10000) : kalF === 'ref' ? r.sapan : r.s.yazma === 'evet'));
     if (g) { n++; gorunen.set(u, (gorunen.get(u) || 0) + 1); }
-    r.tr.hidden = !g || kapali.has(u);
-    if (!r.tr.hidden) r.zm.textContent = once(v && v[3]);
+    r.tr.hidden = !g || (kapali.has(u) && !q);   // arama varken kapalı grup da açılır
+    if (!r.tr.hidden) yaz1(r.zm, once(v && v[3]));
   }
-  for (const [u, g] of gruplar) g.tr.hidden = !gorunen.has(u);
+  for (const [u, g] of gruplar) { g.tr.hidden = !gorunen.has(u); const x = gorunen.get(u) || 0; yaz1(g.tr.querySelector('.n'), x === g.n ? `${g.n} sinyal` : `${x} / ${g.n} sinyal`); }
   $('say').textContent = `${n} / ${satirlar.size} sinyal`;
 }
 function segSec(id, v) { $(id).querySelectorAll('button').forEach(b => b.classList.toggle('secili', b.dataset.v === v)); }
 $('turSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; turF = b.dataset.v; segSec('turSeg', turF); suz(); };
-$('kalSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; kalF = b.dataset.v; segSec('kalSeg', kalF); suz(); ozet(); };
+$('kalSeg').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; kalF = b.dataset.v; segSec('kalSeg', kalF); suz(); ozet(); };
+$('refBtn').onclick = () => {
+  if (referans) { referans = null; $('refBtn').textContent = 'Referans al'; $('refBtn').classList.remove('var'); $('refSeg').disabled = true; if (kalF === 'ref') { kalF = ''; segSec('kalSeg', ''); } guncelle(); suz(); return; }
+  referans = new Map(); for (const [k, x] of Object.entries(M.durum.d)) referans.set(k, x[2] === 'iyi' ? x[0] : null);
+  $('refBtn').textContent = `Referans: ${M.saat(Date.now())} · kaldır`; $('refBtn').classList.add('var'); $('refSeg').disabled = false;
+  kalF = 'ref'; segSec('kalSeg', 'ref'); guncelle(); suz(); M.tost('Referans alındı: sahada sinyali değiştirin, sapan satırlar burada kalır', 'ok');
+};
 $('ara').addEventListener('input', suz); $('unite').addEventListener('change', suz);
 addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('ara').focus(); } if (e.key === 'Escape') kapat(); });
 
@@ -236,23 +273,31 @@ function ac(kod, sessiz) {
     ${yazilir ? `<h4>Hedef yaz</h4><div class="yazkutu"><input id="cYaz" inputmode="decimal" placeholder="${s.min ?? ''}–${s.max ?? ''}" aria-label="Yeni değer"><span>${esc(s.birim)}</span><button class="btn" id="cYazBtn">Yaz</button></div><div class="mesaj" id="cYazM"></div><p class="ipucu">Aralık ${s.min ?? '—'}–${s.max ?? '—'}${s.adim ? ` · bir seferde en çok ${s.adim}` : ''}. Değer PLC'ye yazılır ve geri okunarak doğrulanır.</p>` : ''}
     <h4>Son değerler <select id="cSaat" style="font-size:12px;padding:2px 6px;margin-left:6px"><option value="1">1 saat</option><option value="6">6 saat</option><option value="24" selected>24 saat</option><option value="168">7 gün</option></select></h4><svg class="trend" id="cTrend"></svg>
     <h4>Bilgi</h4><dl class="bilgi">
-      <dt>Adres</dt><dd class="kod">${esc(ALAN[s.alan])} ${esc(s.adres)} <button class="btn ghost kucuk" id="cKopya" title="Kodu kopyala">Kopyala</button></dd>
-      <dt>Protokol</dt><dd>${s.protokol} · ${esc(s.tip)}${s.olcek !== 1 ? ` · ×${esc(s.olcek)}` : ''}${s.ofset ? ` · +${esc(s.ofset)}` : ''}</dd>
+      <dt>Adres</dt><dd class="kod">${esc(ALAN[s.alan])} ${esc(s.adres)} <a class="btn ghost kucuk" href="/baglanti?alan=${{ coil: 'COIL', di: 'DI', ir: 'IR', hr: 'HR' }[s.alan]}&adres=${encodeURIComponent(String(s.adres).split('.')[0])}&plc=${encodeURIComponent(s.plc || '')}" title="Bu adresi Bağlantı sayfasında bütün tip ve sıralarla oku">Yokla</a></dd>
+      <dt>Kod</dt><dd><button class="btn ghost kucuk" id="cKopya">Kodu kopyala</button></dd>
+      <dt>Protokol adresi</dt><dd>${s.protokol} · ${esc(s.tip)}${s.olcek !== 1 ? ` · ×${esc(s.olcek)}` : ''}${s.ofset ? ` · +${esc(s.ofset)}` : ''}</dd>
       <dt>Ham</dt><dd class="kod" id="cHam">—</dd><dt>Son değişim</dt><dd id="cZm">—</dd>
       ${s.yazma ? `<dt>Yazma</dt><dd>${s.yazma === 'evet' ? `evet · ${s.min ?? ''}–${s.max ?? ''} ${esc(s.birim)}` : 'yalnız servis'}${s.geri ? ` · geri bildirim ${esc(s.geri)}` : ''}</dd>` : ''}
       <dt>Kart / kanal</dt><dd>${esc(s.kart || '— (henüz yok)')}</dd><dt>PLC</dt><dd>${esc(s.plc || '')}</dd>${s.grup ? `<dt>Grup</dt><dd>${esc(s.grup)}</dd>` : ''}
     </dl>
     <p class="ipucu"><a href="/ayarlar#${esc(M.unite(s.kod))}">${esc(M.unite(s.kod))} ayarları</a> · <a href="/tesis">Genel bakış</a></p>`;
-  $('cek').classList.add('acik');
+  if (!$('cek').classList.contains('acik')) M.oncekiOdak = document.activeElement;
+  $('cek').classList.add('acik'); $('cKapat').focus({ preventScroll: true });
   history.replaceState(null, '', '#' + encodeURIComponent(s.kod));
   cekmeceGuncelle();
   $('cKopya').onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText(s.kod); M.tost('Kod kopyalandı', 'ok'); };
   $('cSaat').onchange = () => trend(s);
   if (yazilir) {
+    let gidiyor = false;
     const gonder = async () => {
+      if (gidiyor) return;
       const v = M.sayi($('cYaz').value); if (v == null) { $('cYazM').className = 'mesaj bad'; $('cYazM').textContent = 'Sayı girin'; return; }
+      const simdiki = M.durum.d[s.kod];
+      if (!await M.kutu({ baslik: `${s.kod} yazılsın mı?`, govde: `<p>${esc(s.aciklama)}</p><p>Şimdi <b>${simdiki && simdiki[2] === 'iyi' ? esc(yazi(simdiki[0], s)) : '—'}</b> → yeni <b>${esc(yazi(v, s))}</b></p>`, dugmeler: [{ etiket: 'Vazgeç', sinif: 'ghost', deger: false }, { etiket: "PLC'ye yaz", deger: true }] })) return;
+      gidiyor = true; $('cYazBtn').disabled = true;
       $('cYazM').className = 'mesaj'; $('cYazM').textContent = 'Yazılıyor…';
       const x = await M.komut('yaz', { kod: s.kod, deger: v }, { sessiz: true });
+      gidiyor = false; if ($('cYazBtn')) $('cYazBtn').disabled = false;
       $('cYazM').className = 'mesaj ' + (x.ok ? 'ok' : 'bad'); $('cYazM').textContent = x.ok ? (x.j.atlandi ? x.j.mesaj : 'Yazıldı; PLC\'den geri okunuyor') : x.j.hata;
     };
     $('cYazBtn').onclick = gonder; $('cYaz').onkeydown = e => { if (e.key === 'Enter') gonder(); };
@@ -274,7 +319,11 @@ async function trend(s) {
   if (!x.ok || secKod !== s.kod) return;
   M.trend($('cTrend'), x.j.kodlar.map((k, i) => ({ ad: k === s.kod ? 'değer' : 'geri bildirim', renk: i ? '#e06a00' : '#2f6fed', kalin: !i, kesik: !!i, noktalar: x.j.satirlar.map(r => [r[0], r[i + 1]]) })));
 }
-function kapat() { $('cek').classList.remove('acik'); if (secKod && satirlar.get(secKod)) satirlar.get(secKod).tr.classList.remove('secili'); secKod = ''; history.replaceState(null, '', location.pathname); }
+function kapat() {
+  if (!$('cek').classList.contains('acik')) return;
+  $('cek').classList.remove('acik'); if (secKod && satirlar.get(secKod)) satirlar.get(secKod).tr.classList.remove('secili'); secKod = ''; history.replaceState(null, '', location.pathname);
+  if (M.oncekiOdak && M.oncekiOdak.focus) M.oncekiOdak.focus({ preventScroll: true });
+}
 $('cKapat').onclick = kapat;
 
 function olayEkle(o) {
@@ -290,8 +339,7 @@ M.basla({
   olay: olayEkle,
   tema() { if (secKod) trend(satirlar.get(secKod).s); },
 });
-// derin bağlantı: /sinyaller#B1-IN-T1
-setTimeout(() => { const k = decodeURIComponent(location.hash.slice(1)); if (k && satirlar.has(k)) { ac(k); satirlar.get(k).tr.scrollIntoView({ block: 'center' }); } }, 800);
+
 })();
 </script>
 </body>

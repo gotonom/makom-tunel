@@ -149,8 +149,8 @@ class Plc {
       recete.plcYenidenBaglandi(new Set(harita.sinyaller.filter(x => plcAdi(x) === this.ad).map(x => x.kod.split('-')[0])));
     } catch (e) {
       const ilk = b.durum !== 'baglanamadi' || b.hata !== e.message;
-      b.durum = 'baglanamadi'; b.hata = e.message; b.bagliSince = null;
-      if (ilk) olay('hata', `PLC "${this.ad}" bağlanamadı (${this.host}:${this.port}): ${e.message}`);
+      b.durum = 'baglanamadi'; b.hata = hataTr(e); b.bagliSince = null;
+      if (ilk) olay('hata', `PLC "${this.ad}" bağlanamadı (${this.host}:${this.port}): ${hataTr(e)}`);
     }
   }
   oku(p) {
@@ -242,8 +242,11 @@ function dagit(p, veri, simdi, plc) {
     // parametre PLC ekranından (HMI) veya PLC programınca değiştiyse kayda geçer
     if (s.grup && s.yazma === 'evet' && o && o.kalite === 'iyi' && c.gecerli && o.deger !== c.deger && !bizimYazdik(s, c.deger))
       degisiklik({ kim: 'PLC / HMI', tur: 'parametre', kod: s.kod, onceki: o.deger, yeni: c.deger, mesaj: `${s.kod} PLC'de değişti: ${o.deger} → ${c.deger}${s.birim ? ' ' + s.birim : ''} (panel dışından)` });
-    const degisti = !o || o.ham !== c.ham ? simdi : o.degisti;
-    degerler.set(s.kod, { deger: c.deger, ham: c.ham, kalite: c.gecerli ? 'iyi' : 'gecersiz', zaman: simdi, degisti, hata: '' });
+    // "son değişim": dijitalde her değişim; analogda gürültü sayılmasın diye ölü bant (2 sayım ya da aralığın %0,5'i)
+    const olu = s.tip === 'bool' || s.bit != null ? 0 : Math.max(2, s.min != null && s.max != null ? Math.abs((s.max - s.min) / s.olcek) * 0.005 : 0);
+    const ref = o && o.refHam != null ? o.refHam : null;
+    const yeni = !o || ref == null || c.ham == null || (olu ? Math.abs(c.ham - ref) >= olu : c.ham !== ref);
+    degerler.set(s.kod, { deger: c.deger, ham: c.ham, kalite: c.gecerli ? 'iyi' : 'gecersiz', zaman: simdi, degisti: yeni ? simdi : o.degisti, refHam: yeni ? c.ham : ref, hata: '' });
   }
 }
 function isaretle(sinyaller, kalite, hata, simdi, plc) {
@@ -404,8 +407,11 @@ function testAdresi(s, tabani) {
   return m.sinyaller[0] ? m.sinyaller[0].protokol : null;
 }
 function testOku(c, s, prot) { return s.alan === 'coil' ? c.readCoils(prot, 1) : s.alan === 'di' ? c.readDiscreteInputs(prot, 1) : s.alan === 'ir' ? c.readInputRegisters(prot, s.uzunluk) : c.readHoldingRegisters(prot, s.uzunluk); }
+const HATA_TR = { ECONNREFUSED: 'bağlantı reddedildi: bu IP\'de Modbus TCP portu açık değil (port yanlış ya da PLC\'de Modbus sunucusu kapalı)', EHOSTUNREACH: 'adrese ulaşılamıyor: bilgisayar PLC ağında değil ya da IP yanlış',
+  ENETUNREACH: 'ağa ulaşılamıyor: ethernet bağlı değil ya da bilgisayarın IP ayarı PLC ağına uymuyor', ETIMEDOUT: 'zaman aşımı: PLC cevap vermiyor', ECONNRESET: 'PLC bağlantıyı kapattı (bağlantı sınırı dolmuş olabilir)' };
+const hataTr = e => { const k = e && (e.code || (String(e.message).match(/E[A-Z]{4,}/) || [])[0]); return HATA_TR[k] ? `${HATA_TR[k]} (${k})` : e.message; };
 function testSonuc(t, t0, s, e) {
-  if (!e) return { ad: t.ad, ok: true, ms: Date.now() - t0, mesaj: s ? `Bağlandı ve ${s.kod} okundu` : 'Bağlandı (haritada bu PLC\'ye ait sinyal yok, okuma denenmedi)' };
+  if (!e) return s ? { ad: t.ad, ok: true, ms: Date.now() - t0, mesaj: `Bağlandı ve ${s.kod} okundu` } : { ad: t.ad, ok: true, uyari: true, ms: Date.now() - t0, mesaj: 'Bağlandı ama haritada bu PLC\'ye ait sinyal yok; okuma denenmedi, birim no doğrulanmadı' };
   if (e.modbusCode) return { ad: t.ad, ok: true, ms: Date.now() - t0, uyari: true, mesaj: `Bağlandı; ama PLC ${s.kod} adresini reddetti (${e.message}). Adres haritası veya adres tabanı kontrol edilmeli` };
   return { ad: t.ad, ok: false, ms: Date.now() - t0, mesaj: `Bağlandı ama PLC cevap vermedi (${e.message}): birim no yanlış olabilir` };
 }
@@ -431,7 +437,7 @@ async function plcDene(t, tabani, varsayilan) {
     c.setID(t.birim_no); c.setTimeout(1500);
     if (!s || prot == null) return testSonuc(t, t0, null);
     try { await testOku(c, s, prot); return testSonuc(t, t0, s); } catch (e) { return testSonuc(t, t0, s, e); }
-  } catch (e) { return { ad: t.ad, ok: false, ms: Date.now() - t0, mesaj: e.message }; }
+  } catch (e) { return { ad: t.ad, ok: false, ms: Date.now() - t0, mesaj: hataTr(e) }; }
   finally { try { c.close(() => {}); } catch (e) { /* */ } }
 }
 async function baglantiAyarla(b, kim) {
@@ -471,7 +477,7 @@ async function yokla(b) {
   if (!plc || plc.baglanti.durum !== 'bagli') return [503, { hata: 'PLC bağlı değil' }];
   const adet = Math.min(16, Math.max(1, +b.adet || 2));
   const m = H.okuMetin(`kod;alan;adres\nYOKLA;${String(b.alan || '').replace(/[;\n]/g, '')};${String(b.adres || '').replace(/[;\n]/g, '')}`, { tabani: ayar.adres_tabani });
-  if (!m.sinyaller.length) return [400, { hata: (m.hatalar[0] || 'Adres anlaşılmadı').replace(/^Satır \d+ \(YOKLA\): /, '') }];
+  if (!m.sinyaller.length) return [400, { hata: !b.alan && /^\d{1,4}$/.test(String(b.adres || '').trim()) ? `${b.adres} gibi kısa adreste alanı seçin (Holding, Input, Coil, Discrete) ya da 40101 gibi beş haneli yazın` : (m.hatalar[0] || 'Adres anlaşılmadı').replace(/^Satır \d+ \(YOKLA\): /, '').replace('alan sütunu boş', 'alan seçilmedi') }];
   const s = m.sinyaller[0];
   try {
     const r = await plc.islem(() => plc.oku({ alan: s.alan, baslangic: s.protokol, bitis: s.protokol + adet }));
@@ -497,12 +503,14 @@ async function haritaKomut(b, kim) {
   const yeni = H.okuMetin(metin, { tabani: ayar.adres_tabani });
   const f = H.fark(harita.sinyaller, yeni.sinyaller);
   const varsayilan = plcler[0] && plcler[0].ad;
-  const ozet = { sinyal: yeni.sinyaller.length, hatalar: yeni.hatalar, uyarilar: yeni.uyarilar, eklenen: f.eklenen.slice(0, 300), silinen: f.silinen.slice(0, 300), degisen: f.degisen.slice(0, 300),
+  const ozet = { sinyal: yeni.sinyaller.length, hatalar: yeni.hatalar, dosyaHata: yeni.hatalar.filter(h => !/^Satır \d+/.test(h)), uyarilar: yeni.uyarilar, eklenen: f.eklenen.slice(0, 300), silinen: f.silinen.slice(0, 300), degisen: f.degisen.slice(0, 300),
     sayilar: { eklenen: f.eklenen.length, silinen: f.silinen.length, degisen: f.degisen.length },
     okuma: plcler.map(p => ({ ad: p.ad, istek: H.bloklar(yeni.sinyaller.filter(s => (s.plc || varsayilan) === p.ad)).length })),
     tanimsizPlc: [...new Set(yeni.sinyaller.filter(s => s.plc && !plcBul(s.plc)).map(s => s.plc))] };
   if (b.mod !== 'uygula') return [200, { deneme: true, ...ozet }];
   if (!yeni.sinyaller.length) return [400, { hata: 'Haritada okunabilir sinyal yok; yüklenmedi', ...ozet }];
+  const dosyaHata = yeni.hatalar.filter(h => !/^Satır \d+/.test(h));
+  if (dosyaHata.length) return [409, { hata: `Dosya düzeyinde hata var, yüklenmedi: ${dosyaHata.join(' · ')}`, dosyaHata, ...ozet }];
   if (yeni.hatalar.length && !b.zorla) return [409, { hata: `${yeni.hatalar.length} hatalı satır var; düzeltin ya da "hatalı satırları atlayarak yükle" deyin`, ...ozet }];
   const yedek = yedekle(HARITA, 'harita-yedek');
   atomikYaz(HARITA, metin.endsWith('\n') ? metin : metin + '\n');

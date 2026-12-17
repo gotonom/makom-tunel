@@ -683,11 +683,11 @@ function buildSite(){
 const KPIS = [
   ['room','ODA SICAKLIĞI','°C',1,'room'], ['comp','KOMPOST ORT. SICAKLIK','°C',1,'comp'], ['tin','T.İNLET (ODA İÇİ)','°C',1,'tin'],
   ['tret','T.RETURN (ODA İÇİ)','°C',1,null], ['rh','BAĞIL NEM','%RH',0,'rh'], ['co2','CO₂','ppm',0,'co2'],
-  ['q','HAVA DEBİSİ','m³/h',0,null], ['vel','KANAL HAVA HIZI','m/s',1,null], ['kw','FAN GÜCÜ','kW',1,null], ['e','PARTİ ENERJİSİ','kWh',0,null],
+  ['q','HAVA DEBİSİ','m³/h',0,null], ['vel','KANAL HAVA HIZI','m/s',1,null], ['kw','FAN GÜCÜ','kW',1,null], ['e','FAN ENERJİSİ','kWh',0,null],
 ];
 function buildKpis(){
   $('kpis').innerHTML = KPIS.map(([k,l,u]) => `<div class="card kpi"><span class="lb">${l}</span><span class="vl"><span id="k-${k}">—</span><small>${u}</small></span><span class="dl" id="d-${k}"></span>`
-    + (k==='kw' ? `<span class="sub">%100 = ${ODA_FAN.kw100} kW · model doğrulanacak</span>` : k==='e' ? `<span class="sub">Gün 1'den beri · fan</span>` : '')
+    + (k==='kw' ? `<span class="sub">%100 = ${ODA_FAN.kw100} kW · model doğrulanacak</span>` : k==='e' ? `<span class="sub">fan enerji sayacı</span>` : '')
     + `<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><line class="gl" x1="0" y1="29" x2="100" y2="29"/><path class="ar" id="sa-${k}"/><path class="ln" id="sl-${k}"/><circle class="ep" id="se-${k}" r="0"/></svg></div>`).join('');
 }
 const SETS = [
@@ -1092,7 +1092,7 @@ const ONC_SEV = { kritik:'crit', yuksek:'warn', orta:'warn', dusuk:'info' };
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 function etapSi(etap, p){
   if (etap === 1) return 1; if (etap === 2) return 3; if (etap === 4) return 5; if (etap === 5) return 7;
-  if (etap === 3) return p && /(2|3)\.\s*flush|2\.|3\./i.test(p.adimAd || '') ? 6 : 4;
+  if (etap === 3) return p && /(^|\s)[23]\.\s*flush/i.test(p.adimAd || '') ? 6 : 4;
   return 0;
 }
 function liveApply(a){
@@ -1114,13 +1114,14 @@ function liveApply(a){
       tin: NaN, tinLo: NaN, tinHi: NaN, fan: fan ?? NaN, fanLo: fan ?? NaN, fanHi: 100, fresh: fresh ?? NaN, freshLo: fresh ?? NaN, freshHi: 100, comp: v('PAR-KOMPOST-T') ?? NaN, cook: false };
     const th = p && p.durum !== 'bitti' ? (p.gecenMs || 0)/3600000 : 0;
     r.age = p ? Math.max(th, (simdi - p.baslangic)/3600000) : 0;
-    r.live = { q: v('IN-Q1'), kw: v('IN-KW'), kompost: komp, si, th, sp, program: p, etap, run: v('IN-S1') === 1, flt: v('IN-FLT') === 1, auto: v('IN-AUTO') };
+    r.live = { q: v('IN-Q1'), kw: v('IN-KW'), kompost: komp, si, th, sp, program: p, etap, run: v('IN-S1') === 1, flt: v('IN-FLT') === 1, auto: v('IN-AUTO'), donus: v('IN-D-B-FB') };
     if (p && p.parti && document.activeElement !== $('kompostNo')) r.kompost = p.parti;
     if (!r.sonHist || simdi - r.sonHist > 15*60000) { r.sonHist = simdi; pushHist(r); }
     const al = (LIVE.alarmlar || []).filter(x => x.unite === u && !x.raf);
-    r.alarms = al.map(x => ({ k: x.id, sev: ONC_SEV[x.oncelik] || 'warn', msg: x.mesaj, resp: x.yapilacak || '—', geldi: x.geldi }));
+    r.alarms = al.map(x => ({ k: x.id, sev: ONC_SEV[x.oncelik] || 'warn', msg: x.mesaj, resp: x.yapilacak || '—', geldi: x.geldi, dondu: x.durum !== 'aktif' }));
     r.since = {};
   });
+  if (window.MakomBar && MakomBar.veriGeldi) MakomBar.veriGeldi(a);
   render(); liveRender();
 }
 const ODA_KOMUT = [
@@ -1132,6 +1133,8 @@ function liveRender(){
   const r = rooms[sel], L = r.live || {}, p = L.program;
   if (window.MakomBar) { const u = `O${pad2(sel+1)}`; MakomBar.komutKart($('manualPanel'), u, ODA_KOMUT, LIVE.durum); MakomBar.komutGuncelle(LIVE.son, u); }
   ['sr-room','sr-rh','sr-co2'].forEach(id => setT(id, 'PLC hedefi'));
+  // haritada olmayan ölçümler simülasyondan gösterilmez
+  setV('v-tout', null, '°C'); setV('v-hum', null, '%', 0); setV('v-ret', L.donus, '%', 0);
   setT('sv-tin', '—'); setT('sr-tin', 'haritada yok'); setT('sr-fan', 'en az'); setT('sr-fresh', 'en az'); setT('sv-ret', '—'); setT('sr-ret', '');
   setT('sv-stage', p && p.durum !== 'bitti' ? `${STAGES[L.si].name} · ${p.adimAd}` : STAGES[L.si].name);
   setT('sr-stage', p ? `${p.adim + 1}/${p.adimSayisi}. adım · etapta ${short(L.th)}${p.kalanMs != null ? ` · kalan ${short(p.kalanMs/3600000)}` : ''}${p.donmus ? ' · saat duruyor' : ''}` : 'reçete programı yok · değerler PLC parametrelerinden');
@@ -1140,7 +1143,7 @@ function liveRender(){
   sc.classList.toggle('fault', fault); sc.classList.toggle('stopped', !fault && !L.run); sc.classList.remove('idle');
   setT('statusText', !LIVE.bag ? 'CANLI • PLC BAĞLANTISI YOK' : L.flt ? 'CANLI • SÜRÜCÜ ARIZASI' : L.auto === 0 ? 'CANLI • PANO MANUEL' : `CANLI • FAN ${L.run ? 'ÇALIŞIYOR' : 'KAPALI'}`);
   $('alList').innerHTML = r.alarms.length
-    ? r.alarms.map(a => `<li class="${a.sev}"><i class="sev ${a.sev}">${{crit:'KRİTİK',warn:'UYARI',info:'BİLGİ'}[a.sev]}</i><b>${esc(a.msg)}</b><small class="num">${new Date(a.geldi).toLocaleTimeString('tr-TR',{hour12:false})}</small><span>Yapılacak: ${esc(a.resp)}</span></li>`).join('')
+    ? r.alarms.map(a => `<li class="${a.sev}"><i class="sev ${a.sev}">${{crit:'KRİTİK',warn:'UYARI',info:'BİLGİ'}[a.sev]}</i><b>${esc(a.msg)}</b><small class="num">${new Date(a.geldi).toLocaleTimeString('tr-TR',{hour12:false})}${a.dondu ? ' · düzeldi, onay bekliyor' : ''}</small><span>Yapılacak: ${esc(a.resp)}</span></li>`).join('')
     : `<li class="none">${LIVE.bag ? 'Aktif alarm yok.' : 'PLC bağlantısı yok, alarm okunamıyor.'}</li>`;
 }
 // Seçili odanın son 12 saatlik kaydını servisten alıp KPI çizgilerini doldurur (değerler dakikada bir kaydedilir)
