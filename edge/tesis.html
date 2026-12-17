@@ -8,7 +8,8 @@
 <link rel="stylesheet" href="/ortak.css">
 <style>
 :root{--raf:#1b2230;--raf2:#232c3d;--modul:#2c3445;--modul2:#353e52;--yazi:#c9d2e3;--soluk:#7f8aa3;--led-ok:#38e07b;--led-warn:#ffb020;--led-bad:#ff4d4f;--led-off:#3a4356;--kablo:#2f6fed}
-body{background:#eef1f6}
+body{background:var(--bg)}
+html[data-tema="koyu"] .hat{background:linear-gradient(135deg,#101b38,#15244a)}
 .ust-izgara{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 
 /* ---------- ağ hattı ---------- */
@@ -26,39 +27,39 @@ body{background:#eef1f6}
 @keyframes ak{to{left:100%}}
 
 /* ---------- dikkat şeridi ---------- */
-.dikkat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.dikkat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
 .dikkat.temiz{display:flex;align-items:center;gap:10px;color:var(--ok);font-weight:600}
 .dikkat h2{font-size:14px;margin:0 0 8px;color:var(--ink);display:flex;gap:8px;align-items:center}
 .dk{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .dk:first-of-type{border-top:0}
 .dk .ne{font-size:13.5px}.dk .ne small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
 .dk .ic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:15px;color:#fff;background:#6b7a99}
-.dk .ic.kritik{background:var(--crit)}.dk .ic.yuksek{background:#e06a00}.dk .ic.orta{background:#e0a100}.dk .ic.mavi{background:var(--navy)}
+.dk .ic.kritik{background:var(--crit)}.dk .ic.yuksek{background:#e06a00}.dk .ic.orta{background:#e0a100}.dk .ic.mavi{background:var(--btn)}
 .dk .is{display:flex;gap:6px}
 @media (max-width:640px){.dk{grid-template-columns:auto 1fr}.dk .is{grid-column:2}}
 .uk .git{position:absolute;right:8px;bottom:8px;display:flex;gap:4px;opacity:0;transition:opacity .15s}
 .uk:hover .git,.uk:focus-within .git{opacity:1}
-.uk .git a,.uk .git button{font:inherit;font-size:11px;border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:6px;padding:2px 6px;cursor:pointer;text-decoration:none}
+.uk .git a,.uk .git button{font:inherit;font-size:11px;border:1px solid var(--line);background:var(--card);color:var(--vurgu);border-radius:6px;padding:2px 6px;cursor:pointer;text-decoration:none}
 @media (hover:none){.uk .git{opacity:1}}
 
 /* ---------- tesis kartları ---------- */
 .bolum-baslik{display:flex;align-items:baseline;gap:10px;margin:6px 0 10px}
-.bolum-baslik h2{margin:0;font-size:16px;color:var(--navy)}.bolum-baslik small{color:var(--mut)}
+.bolum-baslik h2{margin:0;font-size:16px;color:var(--vurgu)}.bolum-baslik small{color:var(--mut)}
 .sinif{margin-bottom:14px}
 .sinif h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 8px;font-weight:600}
 .kartlar{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px}
-.uk{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 13px;cursor:pointer;position:relative;transition:transform .12s,box-shadow .12s;overflow:hidden}
+.uk{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;cursor:pointer;position:relative;transition:transform .12s,box-shadow .12s;overflow:hidden}
 .uk:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(10,36,99,.12)}
 .uk.secili{outline:2px solid var(--navy);outline-offset:-1px}
-.uk::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:#cfd6e4}
-.uk.d-ok::before{background:var(--ok)}.uk.d-warn::before{background:#e0a100}.uk.d-bad::before{background:var(--crit)}.uk.d-off::before{background:#cfd6e4}
+.uk::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--line)}
+.uk.d-ok::before{background:var(--ok)}.uk.d-warn::before{background:#e0a100}.uk.d-bad::before{background:var(--crit)}.uk.d-off::before{background:var(--line)}
 .uk .bas{display:flex;justify-content:space-between;align-items:center;gap:6px}
-.uk .bas b{font-size:15px;color:var(--navy)}
+.uk .bas b{font-size:15px;color:var(--vurgu)}
 .uk .buyuk{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;margin:6px 0 0;letter-spacing:-.01em}
 .uk .buyuk small{font-size:13px;color:var(--mut);font-weight:500;margin-left:2px}
 .uk .alt{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
 .uk .prog{font-size:11.5px;color:var(--ink);margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.uk .cubuk{height:4px;border-radius:3px;background:#eef1f7;margin-top:4px;overflow:hidden}.uk .cubuk i{display:block;height:100%;background:var(--navy)}
+.uk .cubuk{height:4px;border-radius:3px;background:var(--uzeri);margin-top:4px;overflow:hidden}.uk .cubuk i{display:block;height:100%;background:var(--navy)}
 .fan{width:16px;height:16px;display:inline-block;vertical-align:-3px}
 .fan.doner{animation:don 1s linear infinite}@keyframes don{to{transform:rotate(360deg)}}
 .prob{display:flex;gap:2px;margin-top:6px;height:18px;align-items:flex-end}
@@ -117,9 +118,9 @@ body{background:#eef1f6}
 .lejant span{display:flex;align-items:center;gap:5px}.lejant i{width:12px;height:3px;border-radius:2px;display:inline-block}
 
 /* detay çekmecesi */
-#detay{position:fixed;right:16px;bottom:16px;width:330px;background:#fff;border-radius:12px;box-shadow:0 18px 50px rgba(10,36,99,.28);padding:14px 16px;z-index:40;display:none}
+#detay{position:fixed;right:16px;bottom:16px;width:330px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 50px rgba(10,36,99,.28);padding:14px 16px;z-index:40;display:none}
 #detay.acik{display:block}
-#detay h3{margin:0 0 4px;font-size:14px;color:var(--navy);font-family:ui-monospace,Menlo,monospace}
+#detay h3{margin:0 0 4px;font-size:14px;color:var(--vurgu);font-family:ui-monospace,Menlo,monospace}
 #detay .kapat{position:absolute;right:10px;top:8px;border:0;background:none;font-size:18px;cursor:pointer;color:var(--mut)}
 #detay dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12.5px;margin:8px 0 0}#detay dt{color:var(--mut)}#detay dd{margin:0}
 #detay .buyuk{font-size:28px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ink)}
@@ -279,7 +280,7 @@ function tesisGuncelle() {
     k.innerHTML = `<div class="bas"><b>${esc(u)}</b><span>${o.fan != null ? `<span style="color:${o.fan ? 'var(--ok)' : 'var(--mut)'}">${FAN.replace('class="fan"', `class="fan${o.fan ? ' doner' : ''}"`)}</span>` : ''}${o.al.length ? ` <span class="etiket o-${M.ONCELIK(o.al[0].oncelik)}">${o.al.length}</span>` : ''}</span></div>
       <div class="buyuk">${f1(o.ana)}<small>${o.birim}</small></div>
       <div class="alt">${o.alt.map(esc).join('<span>·</span>')}</div>
-      ${o.problar.length > 1 ? `<div class="prob" title="Problar">${o.problar.map(x => `<i title="${x == null ? 'okunamıyor' : f1(x) + ' °C'}" style="height:${x == null ? 18 : 5 + 13 * (x - mn) / (mx - mn)}px;background:${x == null ? 'repeating-linear-gradient(45deg,var(--crit) 0 3px,#fff 3px 5px)' : renk(x)}"></i>`).join('')}</div>` : ''}
+      ${o.problar.length > 1 ? `<div class="prob" title="Problar">${o.problar.map(x => `<i title="${x == null ? 'okunamıyor' : f1(x) + ' °C'}" style="height:${x == null ? 18 : 5 + 13 * (x - mn) / (mx - mn)}px;background:${x == null ? 'repeating-linear-gradient(45deg,var(--crit) 0 3px,var(--card) 3px 5px)' : renk(x)}"></i>`).join('')}</div>` : ''}
       <div class="git"><a href="/ayarlar#${esc(u)}" title="Parametre ve program">Ayarlar</a><button type="button" data-raf="${esc(u)}" title="PLC rafında kanallar">Raf</button></div>
       ${p && p.durum !== 'bitti' ? `<div class="prog">${p.durum === 'duraklatildi' ? '❚❚' : p.donmus ? '⏸' : '▶'} ${esc(p.adimAd || '')} · ${p.adim + 1}/${p.adimSayisi}</div>${oran != null ? `<div class="cubuk"><i style="width:${(oran * 100).toFixed(1)}%"></i></div>` : ''}` : '<div class="prog" style="color:var(--mut)">program yok</div>'}`;
   });
@@ -382,7 +383,7 @@ function detayAc(k, yenile) {
     <dl><dt>Kalite</dt><dd>${KAL[q] || esc(q)}</dd><dt>Ham</dt><dd>${x && x[1] != null ? esc(x[1]) : '—'}</dd><dt>Adres</dt><dd>${esc({ coil: 'Coil', di: 'DI', ir: 'IR', hr: 'HR' }[s.alan])} ${esc(s.adres)} · ${esc(s.tip)}${s.olcek !== 1 ? ` · ×${esc(s.olcek)}` : ''}</dd>
     <dt>Kart / kanal</dt><dd>${esc(s.kart || '— (henüz yok)')}</dd><dt>PLC</dt><dd>${esc(s.plc || '')}</dd>${s.yazma ? `<dt>Yazma</dt><dd>${s.yazma === 'evet' ? `evet · ${s.min ?? ''}–${s.max ?? ''} ${esc(s.birim)}` : 'yalnız servis'}</dd>` : ''}
     <dt>Son değişim</dt><dd>${x && x[3] ? M.saat(x[3]) : '—'}</dd>${x && x[4] ? `<dt>Hata</dt><dd style="color:var(--crit)">${esc(x[4])}</dd>` : ''}</dl>
-    <p style="margin:10px 0 0;font-size:12.5px"><a href="/sinyaller">Sinyaller</a> · <a href="/ayarlar#${esc(M.unite(s.kod))}">${esc(M.unite(s.kod))} ayarları</a></p>`;
+    <p style="margin:10px 0 0;font-size:12.5px"><a href="/sinyaller#${encodeURIComponent(s.kod)}">Sinyallerde aç</a> · <a href="/ayarlar#${esc(M.unite(s.kod))}">${esc(M.unite(s.kod))} ayarları</a></p>`;
   if (!yenile) $('detay').classList.add('acik');
 }
 document.querySelector('#detay .kapat').onclick = () => { $('detay').classList.remove('acik'); seciliKod = ''; };

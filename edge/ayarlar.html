@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/ortak.css">
 <style>
 .olcumler{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 4px}
-.olcum{background:#f4f6fa;border:1px solid var(--line);border-radius:8px;padding:5px 10px;min-width:110px}
+.olcum{background:var(--yumusak);border:1px solid var(--line);border-radius:8px;padding:5px 10px;min-width:110px}
 .olcum small{display:block;font-size:11px;color:var(--mut)}.olcum b{font-variant-numeric:tabular-nums}
 .ed-tablo{overflow:auto;max-width:100%}
 .ed-tablo table.t td{padding:3px 4px}.ed-tablo input{width:84px;padding:4px 6px}.ed-tablo input.ad{width:170px}.ed-tablo input.saat{width:70px}
@@ -22,7 +22,7 @@
 <main class="sayfa">
   <div class="sekmeler"><button data-s="uniteler" class="secili">Üniteler: parametre ve program</button><button data-s="receteler">Reçeteler</button></div>
   <section id="sUniteler" class="izgara">
-    <aside class="kart" style="padding:10px"><ul class="liste" id="uniteListe"></ul></aside>
+    <aside class="kart" style="padding:10px"><input type="search" id="uniteAra" placeholder="Ünite ara (ör. O1, R)" style="width:100%;margin-bottom:6px" aria-label="Ünite ara"><ul class="liste" id="uniteListe"></ul></aside>
     <div id="uniteAlan"></div>
   </section>
   <section id="sReceteler" class="izgara gizli">
@@ -57,7 +57,9 @@ document.querySelectorAll('.sekmeler button').forEach(b => b.onclick = () => {
 
 /* ---------- ünite listesi ---------- */
 function listeCiz() {
-  const us = uniteler(); if (!secili || !us.includes(secili)) secili = us[0] || '';
+  const tum = uniteler(); if (!secili || !tum.includes(secili)) secili = tum[0] || '';
+  const q = ($('uniteAra') && $('uniteAra').value.trim().toLocaleUpperCase('tr')) || '';
+  const us = q ? tum.filter(u => u.includes(q) || (M.SINIF_ADI[M.sinif(u)] || '').toLocaleUpperCase('tr').includes(q)) : tum;
   let h = '', sinif = null;
   for (const u of us) {
     const c = M.sinif(u);
@@ -155,7 +157,7 @@ function programCiz() {
       ${p.hata ? `<p class="mesaj bad">Yazılamadı: ${esc(p.hata)}</p>` : ''}
       ${elle.length ? `<div class="bant warn" style="border-radius:8px;margin-top:8px">Elle değiştirildiği için programın bıraktığı parametreler: ${elle.map(([k, e]) => { const s = M.sinyal(k); return `<span style="white-space:nowrap"><b>${esc(s ? s.aciklama : k)}</b> = ${M.fmt(e.deger, s)} (${esc(e.kim)})${op ? ` <button class="btn ghost kucuk" data-birak="${esc(k)}">Programa geri ver</button>` : ''}</span>`; }).join(' · ')}</div>` : ''}
       <details style="margin-top:8px"><summary>Adımlar ve hedefler</summary><table class="t" style="margin-top:6px"><thead><tr><th>#</th><th>Adım</th><th>Süre</th><th>Değerler</th></tr></thead><tbody>
-        ${ad.map((a, i) => `<tr${i === p.adim && p.durum !== 'bitti' ? ' style="background:#eef3ff"' : ''}><td>${i + 1}</td><td>${esc(a.ad)}${a.rampa ? ' <span class="etiket e-navy">rampa</span>' : ''}</td><td>${a.saat ? a.saat + ' sa' : 'elle'}</td><td style="font-size:12.5px">${Object.entries(a.degerler).map(([k, v]) => { const s = M.sinyal(`${u}-${k}`); return `${esc(s ? s.aciklama : k)}: <b>${M.fmt(v, s)}</b>`; }).join(' · ')}</td></tr>`).join('')}</tbody></table></details>
+        ${ad.map((a, i) => `<tr${i === p.adim && p.durum !== 'bitti' ? ' style="background:var(--secili)"' : ''}><td>${i + 1}</td><td>${esc(a.ad)}${a.rampa ? ' <span class="etiket e-navy">rampa</span>' : ''}</td><td>${a.saat ? a.saat + ' sa' : 'elle'}</td><td style="font-size:12.5px">${Object.entries(a.degerler).map(([k, v]) => { const s = M.sinyal(`${u}-${k}`); return `${esc(s ? s.aciklama : k)}: <b>${M.fmt(v, s)}</b>`; }).join(' · ')}</td></tr>`).join('')}</tbody></table></details>
       ${op ? `<div class="satir" style="margin-top:10px">${p.durum === 'calisiyor' ? '<button class="btn ghost" data-i="duraklat">Duraklat</button>' : ''}${p.durum === 'duraklatildi' ? '<button class="btn" data-i="devam">Devam et</button>' : ''}
         ${p.durum !== 'bitti' ? '<button class="btn ghost" data-i="sonraki">Sonraki adıma geç</button><button class="btn tehlike" data-i="durdur">Programı durdur</button>' : '<button class="btn ghost" data-i="kaldir">Kaydı kaldır</button>'}</div>` : ''}
       <p class="ipucu">Program adım süresi dolunca sonraki adıma geçer; rampalı adımlarda hedefi adım boyunca yavaşça değiştirir. PLC'ye yazılamıyorsa, ünite Manuel'deyse adım saati durur. Bir parametre elle değiştirilirse program onu bırakır. Durdurulursa PLC son yazılan değerlerle çalışmaya devam eder.</p>`;
@@ -212,7 +214,7 @@ async function trendCiz() {
   const hedef = ps.find(s => /PAR-(HAVA-T|T-KOMPOST|T-HEDEF|T)$/.test(s.kod));
   const kodlar = [`${u}-IN-T1`, hedef && hedef.kod, M.sinif(u) === 'O' ? `${u}-IN-RH1` : null].filter(k => k && M.sinyal(k));
   if (!kodlar.length) return;
-  $('trend').innerHTML = '<text x="20" y="30" fill="#5b6478">Yükleniyor…</text>';
+  $('trend').innerHTML = '<text x="20" y="30" fill="currentColor">Yükleniyor…</text>';
   const r = await M.komut('gecmis', { kodlar, saat: +$('trSaat').value });
   if (!r.ok) return;
   const renk = ['#0a2463', '#e06a00', '#1b7f4b'];
@@ -283,6 +285,7 @@ function editorCiz() {
   };
 }
 
+$('uniteAra').addEventListener('input', () => listeCiz());
 addEventListener('hashchange', () => { const u = decodeURIComponent(location.hash.slice(1)); if (u && u !== secili) { secili = u; listeCiz(); uniteCiz(); } });
 M.basla({
   kur() { listeCiz(); uniteCiz(); if (sekme === 'receteler') receteCiz(); },

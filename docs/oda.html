@@ -1123,8 +1123,14 @@ function liveApply(a){
   });
   render(); liveRender();
 }
+const ODA_KOMUT = [
+  { ad:'Fan', tur:'bool', kod:'OUT-S1', geri:'IN-S1' }, { ad:'Fan hızı', tur:'yuzde', kod:'OUT-F1', geri:'IN-F1-APP' },
+  { ad:'Taze hava damperi', tur:'yuzde', kod:'OUT-D-A', geri:'IN-D-A-APP' }, { ad:'Dönüş damperi', tur:'yuzde', kod:'OUT-D-B', geri:'IN-D-B-APP' },
+  { ad:'Isıtma', tur:'yuzde', kod:'OUT-H', geri:'IN-H-APP' }, { ad:'Soğutma', tur:'yuzde', kod:'OUT-C', geri:'IN-C-APP' },
+];
 function liveRender(){
   const r = rooms[sel], L = r.live || {}, p = L.program;
+  if (window.MakomBar) { const u = `O${pad2(sel+1)}`; MakomBar.komutKart($('manualPanel'), u, ODA_KOMUT, LIVE.durum); MakomBar.komutGuncelle(LIVE.son, u); }
   ['sr-room','sr-rh','sr-co2'].forEach(id => setT(id, 'PLC hedefi'));
   setT('sv-tin', '—'); setT('sr-tin', 'haritada yok'); setT('sr-fan', 'en az'); setT('sr-fresh', 'en az'); setT('sv-ret', '—'); setT('sr-ret', '');
   setT('sv-stage', p && p.durum !== 'bitti' ? `${STAGES[L.si].name} · ${p.adimAd}` : STAGES[L.si].name);
@@ -1157,7 +1163,7 @@ async function gecmisYukle(i){
 function startLive(j){
   // üstte canlı sayfalar menüsü
   const mb = document.createElement('script'); mb.src = '/canli-bar.js'; mb.onload = () => window.MakomBar && MakomBar.kur(j); document.head.appendChild(mb);
-  LIVE = { son: null, bag: false, alarmlar: (j.alarmlar && j.alarmlar.aktif) || [], programlar: j.programlar || {}, bulut: j.bulut === true };
+  LIVE = { son: null, bag: false, alarmlar: (j.alarmlar && j.alarmlar.aktif) || [], programlar: j.programlar || {}, bulut: j.bulut === true, durum: j };
   Object.keys(SC).forEach(k => SC[k] = false);
   rooms.forEach(r => { r.man.fan.on = r.man.damper.on = false; HKEYS.forEach(k => r.hist[k] = []); });
   const dt = $('demoTag'); dt.textContent = LIVE.bulut ? 'CANLI · BULUT' : 'CANLI · PLC'; dt.style.background = '#1b7f4b'; dt.style.color = '#fff';

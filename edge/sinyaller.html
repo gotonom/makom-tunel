@@ -3,232 +3,295 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MAKOM · Canlı sinyaller</title>
+<meta name="robots" content="noindex">
+<title>MAKOM · Sinyaller</title>
+<link rel="stylesheet" href="/ortak.css">
 <style>
-:root{--navy:#0a2463;--ink:#14213d;--mut:#5b6478;--line:#e1e5ee;--bg:#f5f7fb;--ok:#1b7f4b;--warn:#b26a00;--crit:#c0262d;--flash:#fff3b0}
-*{box-sizing:border-box}
-body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
-header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
-header h1{font-size:17px;margin:0 12px 0 0;font-weight:650}
-header nav.menu{display:flex;gap:2px;flex-basis:100%;order:-1;overflow-x:auto;scrollbar-width:none}
-header nav.menu a{white-space:nowrap}
-header nav.menu a{color:#fff;text-decoration:none;padding:4px 10px;border-radius:7px;opacity:.82;font-size:13.5px}
-header nav.menu a.secili,header nav.menu a:hover{opacity:1;background:rgba(255,255,255,.15)}
-header .kim{margin-left:auto;font-size:13px;display:flex;gap:8px;align-items:center}
-header .kim button{font:inherit;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:2px 8px;cursor:pointer}
-.rozet{background:#c0262d;color:#fff;border-radius:9px;font-size:11px;padding:0 6px;font-weight:700}
-.chip{display:flex;flex-direction:column;gap:1px;padding:6px 12px;border-radius:8px;background:rgba(255,255,255,.1);min-width:140px}
-.chip small{font-size:11px;opacity:.75;text-transform:uppercase;letter-spacing:.04em}
-.chip b{font-size:14px;font-weight:600}
-.chip.ok{background:rgba(27,127,75,.55)}.chip.bad{background:rgba(192,38,45,.75)}.chip.warn{background:rgba(178,106,0,.7)}
-main{padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
-@media (max-width:1100px){main{grid-template-columns:1fr}}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
-.bar input[type=search],.bar select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:#fff}
-.bar input[type=search]{width:260px}
-.bar label{display:flex;gap:6px;align-items:center;color:var(--mut)}
-.bar .say{margin-left:auto;color:var(--mut)}
-.box{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.err{background:#fff4f4;border:1px solid #f1c4c6;color:var(--crit);border-radius:10px;padding:10px 14px;margin-bottom:12px}
-.err ul{margin:6px 0 0;padding-left:18px}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th{position:sticky;top:0;background:#eef1f7;text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:7px 10px;border-bottom:1px solid var(--line);z-index:1}
-td{padding:5px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
-tr.grp td{background:#f7f8fb;font-weight:650;color:var(--navy);padding-top:10px}
-td.kod{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;white-space:nowrap}
-td.ac{color:var(--mut);max-width:300px}
+.ozet{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:12px}
+@media (max-width:1100px){.ozet{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:560px){.ozet{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.oz{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 13px;text-align:left;font:inherit;color:inherit;cursor:default;box-shadow:var(--golge)}
+button.oz{cursor:pointer}button.oz:hover{border-color:var(--girdi-cizgi)}
+.oz small{display:block;font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.oz b{display:block;font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:2px}
+.oz span{font-size:12px;color:var(--mut)}
+.oz.iyi b{color:var(--ok)}.oz.kotu b{color:var(--crit)}.oz.secili{outline:2px solid #2f6fed;outline-offset:-1px}
+.arac{position:sticky;top:50px;z-index:10;background:var(--bg);padding:8px 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.arac input[type=search]{width:280px;max-width:100%}
+.seg{display:inline-flex;border:1px solid var(--girdi-cizgi);border-radius:8px;overflow:hidden;background:var(--girdi)}
+.seg button{font:inherit;font-size:13px;border:0;background:none;color:var(--mut);padding:6px 10px;cursor:pointer;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--girdi-cizgi)}
+.seg button.secili{background:var(--btn);color:#fff}
+.arac .say{margin-left:auto;color:var(--mut);font-size:13px}
+.duzen{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
+@media (max-width:1250px){.duzen{grid-template-columns:1fr}}
+.tablo{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;overflow-x:auto;box-shadow:var(--golge)}
+table.sg{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.sg th{background:var(--yumusak);text-align:left;font-size:11.5px;color:var(--mut);font-weight:600;padding:7px 10px;border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.03em}
+table.sg td{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.sg th.num{text-align:right}
+table.sg tr.s{cursor:pointer}
+table.sg tr.s:hover td{background:var(--uzeri)}
+table.sg tr.s.secili td{background:var(--secili)}
+table.sg tr.g td{background:var(--yumusak2);padding:7px 10px;cursor:pointer;user-select:none}
+table.sg tr.g td b{color:var(--vurgu);font-size:13.5px;margin-right:8px}
+table.sg tr.g td span{color:var(--mut);font-size:12px;margin-right:8px}
+table.sg tr.g td i{display:inline-block;width:14px;color:var(--mut);font-style:normal;transition:transform .15s}
+table.sg tr.g.kapali td i{transform:rotate(-90deg)}
+td.k .kod{font-size:12.5px;color:var(--ink)}
+td.k .ac{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:360px}
 td.num{text-align:right;white-space:nowrap}
-td.deg{font-weight:650}
-td.kal span{font-size:11.5px;padding:2px 7px;border-radius:10px;white-space:nowrap}
-.k-iyi{background:#e3f4ea;color:var(--ok)}.k-gecersiz,.k-adres-yok,.k-plc-yok{background:#fde7e8;color:var(--crit)}.k-okunamadi,.k-baglanti-yok{background:#fff1dc;color:var(--warn)}.k-yok{background:#eef1f7;color:var(--mut)}
-tr.flash td{animation:fl 1.6s ease-out}
-@keyframes fl{0%{background:var(--flash)}100%{background:transparent}}
-td.yz{white-space:nowrap}
-td.yz input{width:70px;font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px}
-td.yz button,.btn{font:inherit;padding:4px 10px;border:1px solid var(--navy);background:var(--navy);color:#fff;border-radius:6px;cursor:pointer}
-.btn.ghost{background:#fff;color:var(--navy)}
-td.yz em{font-style:normal;font-size:12px;margin-left:6px}
-.y-uygulandi{color:var(--ok)}.y-farkli,.y-hata{color:var(--crit)}.y-bekliyor{color:var(--warn)}
-aside h2{font-size:14px;margin:0 0 8px;color:var(--navy)}
-aside .box{padding:12px 14px;margin-bottom:14px}
-#olaylar{list-style:none;margin:0;padding:0;max-height:60vh;overflow:auto;font-size:12.5px}
-#olaylar li{padding:5px 0;border-bottom:1px solid var(--line)}
-#olaylar time{color:var(--mut);margin-right:6px;font-variant-numeric:tabular-nums}
-#olaylar .hata{color:var(--crit)}#olaylar .uyari{color:var(--warn)}#olaylar .yazma{color:var(--navy);font-weight:600}
-dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px}dt{color:var(--mut)}dd{margin:0}
-.ipucu{font-size:12.5px;color:var(--mut);margin:8px 0 0}
+td.deg{min-width:150px}
+.dg{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.dg b{font-weight:650;min-width:70px;text-align:right}
+.cb{width:54px;height:6px;border-radius:3px;background:var(--uzeri);overflow:hidden;flex:0 0 auto}.cb i{display:block;height:100%;background:#2f6fed;border-radius:3px}
+.led{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--line);box-shadow:inset 0 -1px 1px rgba(0,0,0,.2)}.led.on{background:#2fbf6b;box-shadow:0 0 6px rgba(47,191,107,.7)}
+.tur{font-size:10.5px;font-weight:700;letter-spacing:.04em;padding:2px 6px;border-radius:5px;color:#fff}
+.t-di{background:#3a8ee6}.t-do{background:#d98a00}.t-ai{background:#1f9d57}.t-ao{background:#8a55d6}.t-par{background:#6b7a99}
+.kal{font-size:11.5px;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.k-iyi{background:var(--ok-bg);color:var(--ok)}.k-gecersiz,.k-adres-yok,.k-plc-yok{background:var(--bad-bg);color:var(--crit)}.k-okunamadi,.k-baglanti-yok{background:var(--warn-bg);color:var(--warn)}.k-yok{background:var(--mut-bg);color:var(--mut)}
+td.zm{color:var(--mut);font-size:12px;white-space:nowrap}
+tr.s.flas td{animation:fl 1.6s ease-out}@keyframes fl{0%{background:var(--flash)}100%{background:transparent}}
+tr.s.yeni td.zm{color:var(--warn);font-weight:600}
+.yan .kart{margin-bottom:12px}
+#olaylar{list-style:none;margin:0;padding:0;max-height:52vh;overflow:auto;font-size:12.5px}
+#olaylar li{padding:6px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:8px}
+#olaylar time{color:var(--mut);font-variant-numeric:tabular-nums}
+#olaylar .hata{color:var(--crit)}#olaylar .uyari{color:var(--warn)}#olaylar .yazma{color:var(--vurgu);font-weight:600}#olaylar .alarm{color:var(--crit);font-weight:600}
+dl.bilgi{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:13px}dl.bilgi dt{color:var(--mut)}dl.bilgi dd{margin:0}
+.buyuk-deger{font-size:34px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.01em;margin:4px 0 2px}
+.cekmece .gov h4{margin:16px 0 6px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.cekmece svg.trend{height:170px}
+.yazkutu{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.yazkutu input{width:120px;text-align:right}
+.bos{padding:30px;text-align:center;color:var(--mut)}
+@media (max-width:760px){
+  .arac{position:static}.arac input[type=search]{width:100%}.arac .say{margin-left:0}
+  table.sg .gz{display:none}
+  td.k .ac{max-width:160px}td.deg{min-width:0}.cb{display:none}
+  .ozet{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.oz{padding:7px 9px}.oz b{font-size:17px}.oz span{display:none}.oz small{font-size:10px}
+  table.sg td,table.sg th{padding:6px 7px}.dg b{min-width:0}
+}
 </style>
 </head>
 <body>
-<header>
-  <h1>MAKOM · Canlı sinyaller</h1>
-  <nav class="menu"><a href="/tesis">Genel bakış</a><a href="/bunker.html">Bunker</a><a href="/tunel.html">Tünel</a><a href="/oda.html">Odalar</a><a href="/alarmlar">Alarmlar <span id="mAlarm"></span></a><a href="/ayarlar">Ayarlar ve reçeteler</a><a href="/sinyaller" class="secili">Sinyaller</a><a href="/baglanti">Bağlantı ve harita</a></nav>
-  <div class="kim" id="kim"></div>
-  <div class="chip" id="cBag"><small>PLC bağlantısı</small><b>—</b></div>
-  <div class="chip" id="cWd"><small>PLC watchdog</small><b>—</b></div>
-  <div class="chip" id="cMod"><small>Mod</small><b>—</b></div>
-  <div class="chip" id="cHar"><small>Adres haritası</small><b>—</b></div>
-</header>
-<main>
-  <section>
-    <div id="hatalar" class="err" hidden></div>
-    <div class="bar">
-      <input type="search" id="ara" placeholder="Kod veya açıklama ara (ör. B1-IN-T, NH₃)">
-      <select id="unite"><option value="">Bütün üniteler</option></select>
-      <label><input type="checkbox" id="sorunlu"> Yalnız sorunlu</label>
-      <label><input type="checkbox" id="yazilir"> Yalnız yazılabilir</label>
-      <span class="say" id="say"></span>
-    </div>
-    <div class="box"><table>
-      <thead><tr><th>Kod</th><th>Açıklama</th><th>Alan</th><th class="num">Adres</th><th class="num">Ham</th><th class="num">Değer</th><th>Kalite</th><th>Kart / kanal</th><th id="thYaz" hidden>Hedef yaz</th></tr></thead>
-      <tbody id="tb"></tbody>
-    </table></div>
-  </section>
-  <aside>
-    <div class="box">
-      <h2>Bağlantı</h2>
-      <dl id="bilgi"></dl>
-      <div id="uzaktan" hidden style="margin-top:10px;display:flex;gap:8px">
-        <button class="btn" id="uIste">Uzaktan kontrol iste</button><button class="btn ghost" id="uBirak">Bırak</button>
-      </div>
-      <p class="ipucu">Satır sarı yanıp sönerse PLC'den gelen ham değer değişmiştir. Sahada sensörü ısıtıp, fanı çalıştırıp doğru satırın yanıp söndüğüne bakın.</p>
-    </div>
-    <div class="box"><h2>Olaylar</h2><ul id="olaylar"></ul></div>
-  </aside>
+<header class="ust"></header>
+<main class="sayfa">
+  <div class="ozet" id="ozet"></div>
+  <div class="arac">
+    <input type="search" id="ara" placeholder="Kod, açıklama veya adres ara  ( / )" aria-label="Sinyal ara">
+    <select id="unite" aria-label="Ünite"><option value="">Bütün üniteler</option></select>
+    <span class="seg" id="turSeg" role="group" aria-label="Tür"><button data-v="" class="secili">Tümü</button><button data-v="di">DI</button><button data-v="do">DO</button><button data-v="ai">AI</button><button data-v="ao">AO</button><button data-v="par">Param</button></span>
+    <span class="seg" id="kalSeg" role="group" aria-label="Durum"><button data-v="" class="secili">Hepsi</button><button data-v="sorun">Sorunlu</button><button data-v="degisen">Son 10 sn değişen</button><button data-v="yaz">Yazılabilir</button></span>
+    <span class="say" id="say"></span>
+  </div>
+  <div class="duzen">
+    <div class="tablo"><table class="sg"><thead><tr><th>Sinyal</th><th class="gz">Tür</th><th class="gz num">Adres</th><th class="gz num">Ham</th><th class="num">Değer</th><th>Kalite</th><th class="gz">Son değişim</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <aside class="yan">
+      <div class="kart"><h2>PLC</h2><dl class="bilgi" id="bilgi"></dl>
+        <div class="satir" id="uzaktan" style="margin-top:12px"></div>
+        <p class="ipucu">Loop check: sahada probu ısıtın, fanı çalıştırın; doğru satır yanıp sönmeli. "Son 10 sn değişen" süzgeci yalnız hareket eden sinyalleri gösterir.</p></div>
+      <div class="kart"><h2>Olaylar</h2><ul id="olaylar"></ul></div>
+    </aside>
+  </div>
 </main>
+<aside class="cekmece" id="cek" aria-label="Sinyal ayrıntısı" role="dialog"><div class="bas"><div><h3 id="cKod"></h3><small id="cAc"></small></div><button id="cKapat" aria-label="Kapat">×</button></div><div class="gov" id="cGov"></div></aside>
+<script src="/ortak.js"></script>
 <script>
 (() => {
-const $ = id => document.getElementById(id);
-const ALAN = { coil:'Coil', di:'Discrete Input', ir:'Input Register', hr:'Holding Register' };
-const KAL = { iyi:'İyi', gecersiz:'Geçersiz (−32768)', 'adres-yok':'PLC adresi reddetti', okunamadi:'Okunamadı', 'baglanti-yok':'Bağlantı yok', 'plc-yok':'PLC tanımsız', yok:'Henüz okunmadı' };
-const ROL_ADI = { izleyici:'izleyici', operator:'operatör', yonetici:'yönetici' };
-let durum = null, satirlar = new Map(), son = null;
-
-const fmt = (v, s) => {
-  if (v == null) return '—';
-  if (s.tip === 'bool') return v ? '1 · evet' : '0';
-  const ondalik = Math.abs(s.olcek) < 1 ? Math.round(-Math.log10(Math.abs(s.olcek))) : 0;
-  return v.toLocaleString('tr-TR', { minimumFractionDigits: ondalik, maximumFractionDigits: ondalik }) + (s.birim && s.birim !== 'bit' ? ' ' + s.birim : '');
-};
-const ham = (h, s) => h == null ? '—' : s.birim === 'bit' ? (h >>> 0).toString(2).padStart(16, '0').replace(/(\d{4})(?=\d)/g, '$1 ') : String(h);
-const saat = t => new Date(t).toLocaleTimeString('tr-TR', { hour12:false });
-
-async function yukle() {
-  const r = await fetch('/api/durum', { cache:'no-store' });
-  if (r.status === 401) { location.href = '/giris?sonra=/sinyaller'; return; }
-  durum = await r.json();
-  document.querySelector('header h1').textContent = durum.bulut === true ? 'MAKOM · Canlı sinyaller · bulut' : 'MAKOM · Canlı sinyaller · saha';
-  const ben = durum.ben || { kim:'saha', rol:'yonetici' };
-  $('kim').innerHTML = durum.bulut === true ? `<span>${esc(ben.kim)} · ${ROL_ADI[ben.rol] || esc(ben.rol)}</span><button id="cikis">Çıkış</button>` : '<span>yerel panel</span>';
-  if ($('cikis')) $('cikis').onclick = async () => { await fetch('/api/cikis', { method:'POST', headers:{ 'Content-Type':'application/json' } }); location.href = '/giris'; };
-  kur(); guncelle(durum);
-  $('olaylar').innerHTML = ''; durum.olaylar.slice().reverse().forEach(olayEkle);
+const { $, esc } = M;
+const KAL = { iyi: 'İyi', gecersiz: 'Geçersiz', 'adres-yok': 'Adres reddedildi', okunamadi: 'Okunamadı', 'baglanti-yok': 'Bağlantı yok', 'plc-yok': 'PLC tanımsız', yok: 'Bekleniyor' };
+const ALAN = { coil: 'Coil', di: 'DI', ir: 'IR', hr: 'HR' };
+const SINIF_AD = { SYS: 'Sistem', B: 'Bunker', R: 'Tünel', O: 'Oda', S: 'Depo' };
+let satirlar = new Map(), gruplar = new Map(), kapali = new Set(), secKod = '', turF = '', kalF = '', yaz = false, sayac = { iyi: 0, sorun: 0, degisen: 0 };
+const tur = s => /-PAR-/.test(s.kod) ? 'par' : s.alan === 'di' || s.bit != null ? 'di' : s.alan === 'coil' ? 'do' : s.alan === 'ir' ? 'ai' : s.yazma ? 'ao' : 'par';
+const TUR_AD = { di: 'DI', do: 'DO', ai: 'AI', ao: 'AO', par: 'PAR' };
+const once = t => { if (!t) return '—'; const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s} sn` : s < 3600 ? `${Math.floor(s / 60)} dk` : s < 86400 ? `${Math.floor(s / 3600)} sa` : `${Math.floor(s / 86400)} gün`; };
+// textContent için (birim kaçırılmadan)
+const yazi = (v, s) => M.fmt(v, s, true) + (s.birim && s.birim !== 'bit' ? ' ' + s.birim : '');
+// ölçek çubuğu: min–max varsa ona göre, yoksa birime göre makul aralık
+function aralik(s) {
+  if (s.min != null && s.max != null && s.max > s.min) return [s.min, s.max];
+  if (/°C/.test(s.birim) || s.birim === '%') return [0, 100]; if (/ppm/.test(s.birim)) return [0, /C1/.test(s.kod) ? 20000 : 500];
+  return null;
 }
 
 function kur() {
-  const H = durum.harita, ben = durum.ben || { rol:'yonetici' }, yz = durum.ayar.yazma && (ben.rol === 'operator' || ben.rol === 'yonetici');
-  const cokPlc = (durum.ayar.plcler || []).length > 1;
-  $('thYaz').hidden = !yz;
-  const h = $('hatalar');
-  h.hidden = !H.hatalar.length;
-  h.innerHTML = H.hatalar.length ? `<b>${H.dosya}: ${H.hatalar.length} satır okunamadı, atlandı</b><ul>${H.hatalar.slice(0, 30).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
-  const uniteler = [...new Set(H.sinyaller.map(s => s.kod.split('-')[0]))];
+  const H = M.durum.harita;
+  yaz = M.yazma() && M.rol('operator');
+  const us = [...new Set(H.sinyaller.map(s => M.unite(s.kod)))];
   const secili = $('unite').value;
-  $('unite').innerHTML = '<option value="">Bütün üniteler</option>' + uniteler.map(u => `<option${u === secili ? ' selected' : ''}>${u}</option>`).join('');
-  const tb = $('tb'); tb.innerHTML = ''; satirlar = new Map();
-  let grup = null;
+  $('unite').innerHTML = '<option value="">Bütün üniteler</option>' + Object.entries(SINIF_AD).map(([c, ad]) => { const l = us.filter(u => (u === 'SYS' ? 'SYS' : M.sinif(u)) === c); return l.length ? `<optgroup label="${ad}">${l.map(u => `<option${u === secili ? ' selected' : ''}>${esc(u)}</option>`).join('')}</optgroup>` : ''; }).join('');
+  const tb = $('tb'); tb.innerHTML = ''; satirlar = new Map(); gruplar = new Map();
+  let g = null;
+  const frag = document.createDocumentFragment();
   for (const s of H.sinyaller) {
-    const u = s.kod.split('-')[0];
-    if (u !== grup) { grup = u; const g = document.createElement('tr'); g.className = 'grp'; g.dataset.u = u; g.innerHTML = `<td colspan="9">${u}</td>`; tb.appendChild(g); }
-    const tr = document.createElement('tr'); tr.dataset.u = u; tr.dataset.ara = (s.kod + ' ' + s.aciklama).toLocaleLowerCase('tr');
-    const yazilir = s.yazma === 'evet';
-    tr.innerHTML = `<td class="kod">${esc(s.kod)}</td><td class="ac">${esc(s.aciklama)}</td><td>${ALAN[s.alan]}${cokPlc ? ` · ${esc(s.plc || '')}` : ''}</td><td class="num">${s.adres}</td><td class="num h">—</td><td class="num deg">—</td><td class="kal"><span class="k-yok">${KAL.yok}</span></td><td>${esc(s.kart || '')}</td>`
-      + (yz ? `<td class="yz">${yazilir ? `<input inputmode="decimal" aria-label="${esc(s.kod)} hedef" placeholder="${s.min ?? ''}–${s.max ?? ''}"><button>Yaz</button><em></em>` : ''}</td>` : '');
-    if (yz && yazilir) {
-      const inp = tr.querySelector('input'), em = tr.querySelector('em');
-      const gonder = async () => {
-        em.className = 'y-bekliyor'; em.textContent = 'yazılıyor…';
-        if (inp.value.trim() === '') { em.className = 'y-hata'; em.textContent = 'değer girin'; return; }
-        const r = await fetch('/api/yaz', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ kod: s.kod, deger: Number(inp.value.replace(',', '.')) }) });
-        const j = await r.json(); em.className = r.ok ? 'y-bekliyor' : 'y-hata'; em.textContent = r.ok ? (j.atlandi ? j.mesaj : 'yazıldı') : j.hata;
-      };
-      tr.querySelector('button').onclick = gonder; inp.onkeydown = e => { if (e.key === 'Enter') gonder(); };
+    const u = M.unite(s.kod);
+    if (u !== g) {
+      g = u; const tr = document.createElement('tr'); tr.className = 'g' + (kapali.has(u) ? ' kapali' : ''); tr.dataset.u = u;
+      tr.innerHTML = `<td colspan="7"><i>▾</i><b>${esc(u)}</b><span class="n"></span><span class="sor"></span></td>`;
+      tr.onclick = () => { kapali.has(u) ? kapali.delete(u) : kapali.add(u); tr.classList.toggle('kapali'); suz(); };
+      frag.appendChild(tr); gruplar.set(u, { tr, n: 0 });
     }
-    tb.appendChild(tr);
-    satirlar.set(s.kod, { s, tr, h: tr.querySelector('.h'), d: tr.querySelector('.deg'), k: tr.querySelector('.kal span'), em: tr.querySelector('em'), sonDegisti: 0 });
+    const t = tur(s), ar = aralik(s);
+    const tr = document.createElement('tr'); tr.className = 's'; tr.dataset.k = s.kod; tr.dataset.u = u; tr.tabIndex = 0;
+    tr.innerHTML = `<td class="k"><span class="kod">${esc(s.kod)}</span><span class="ac">${esc(s.aciklama)}${s.kart ? ` · ${esc(s.kart)}` : ''}</span></td>
+      <td class="gz"><span class="tur t-${t}">${TUR_AD[t]}</span></td><td class="gz num kod">${esc(ALAN[s.alan])} ${esc(s.adres)}</td><td class="gz num h kod">—</td>
+      <td class="deg"><div class="dg">${s.tip === 'bool' ? '<span class="led"></span>' : ar ? '<span class="cb"><i style="width:0"></i></span>' : ''}<b>—</b></div></td>
+      <td><span class="kal k-yok">${KAL.yok}</span></td><td class="gz zm">—</td>`;
+    tr.onclick = () => ac(s.kod); tr.onkeydown = e => { if (e.key === 'Enter') ac(s.kod); };
+    frag.appendChild(tr);
+    satirlar.set(s.kod, { s, t, ar, tr, h: tr.querySelector('.h'), b: tr.querySelector('.dg b'), led: tr.querySelector('.led'), cb: tr.querySelector('.cb i'), k: tr.querySelector('.kal'), zm: tr.querySelector('.zm'), son: 0, kalite: 'yok', ara: (s.kod + ' ' + s.aciklama + ' ' + s.adres + ' ' + (s.kart || '')).toLocaleLowerCase('tr') });
+    gruplar.get(u).n++;
   }
-  $('uzaktan').hidden = !yz;
-  if (yz) $('uzaktan').style.display = 'flex'; else $('uzaktan').style.display = 'none';
-  filtrele();
+  tb.appendChild(frag);
+  if (!H.sinyaller.length) tb.innerHTML = '<tr><td colspan="7" class="bos">Haritada sinyal yok. Bağlantı ve harita sayfasından yükleyin.</td></tr>';
+  guncelle(); suz();
+  if (secKod && satirlar.has(secKod)) ac(secKod, true);
 }
 
-function guncelle(a) {
-  son = a;
+function guncelle() {
+  const a = M.durum, simdi = Date.now();
+  let iyi = 0, sorun = 0, degisen = 0;
+  const grupSorun = new Map();
   for (const [kod, r] of satirlar) {
     const v = a.d[kod];
-    if (!v) continue;
-    const [deger, h, kalite, degisti, hata] = v;
-    r.h.textContent = ham(h, r.s); r.d.textContent = fmt(deger, r.s);
-    r.k.className = 'k-' + kalite; r.k.textContent = KAL[kalite] || kalite; r.k.title = hata || '';
-    r.kalite = kalite;
-    if (degisti && degisti !== r.sonDegisti) { if (r.sonDegisti) { r.tr.classList.remove('flash'); void r.tr.offsetWidth; r.tr.classList.add('flash'); } r.sonDegisti = degisti; }
-    const y = a.yazmalar && a.yazmalar[kod];
-    if (r.em && y) { r.em.className = 'y-' + y.durum; r.em.textContent = { bekliyor:`${y.istenen} yazıldı, PLC onayı bekleniyor`, uygulandi:`${y.istenen} · PLC uyguluyor`, farkli:`${y.istenen} istendi · ${y.mesaj}`, hata:y.mesaj, yazildi:`${y.istenen} yazıldı` }[y.durum] || ''; }
+    const [deger, ham, kalite, degisti] = v || [null, null, 'yok', 0];
+    if (kalite === 'iyi') iyi++; else if (kalite !== 'yok') { sorun++; grupSorun.set(r.tr.dataset.u, (grupSorun.get(r.tr.dataset.u) || 0) + 1); }
+    if (degisti && simdi - degisti < 10000) degisen++;
+    if (r.kalite !== kalite) { r.k.className = 'kal k-' + kalite; r.k.textContent = KAL[kalite] || kalite; r.k.title = (v && v[4]) || ''; r.kalite = kalite; }
+    r.h.textContent = ham == null ? '—' : r.s.birim === 'bit' ? (ham >>> 0).toString(2).padStart(16, '0') : String(ham);
+    if (r.led) { r.led.className = 'led' + (kalite === 'iyi' && deger ? ' on' : ''); r.b.textContent = kalite === 'iyi' ? (deger ? '1' : '0') : '—'; }
+    else { r.b.textContent = kalite === 'iyi' ? yazi(deger, r.s) : '—'; if (r.cb) r.cb.style.width = kalite === 'iyi' && r.ar ? Math.max(2, Math.min(100, (deger - r.ar[0]) / (r.ar[1] - r.ar[0]) * 100)) + '%' : '0'; }
+    // yanıp sönme: dijital sinyalde her değişimde; analogda yalnız en az 5 sn durduktan sonra değişince (gürültü göz yormasın)
+    if (degisti && degisti !== r.son) { if (r.son && (r.s.tip === 'bool' || degisti - r.son > 5000)) { r.tr.classList.remove('flas'); void r.tr.offsetWidth; r.tr.classList.add('flas'); } r.son = degisti; }
+    r.tr.classList.toggle('yeni', !!(degisti && simdi - degisti < 10000));
+    if (!r.tr.hidden) r.zm.textContent = once(degisti);
   }
-  // başlık
-  const b = a.baglanti, ay = durum.ayar;
-  const hostlar = (ay.plcler && ay.plcler.length ? ay.plcler : [ay.plc]).map(p => p.host).join(', ');
-  chip('cBag', b.durum === 'bagli' ? 'ok' : b.durum === 'kismen' ? 'warn' : 'bad', b.durum === 'bagli' ? `Bağlı · ${hostlar}` : b.durum === 'kismen' ? `Kısmen bağlı · ${hostlar}` : b.durum === 'edge-yok' ? 'Saha bilgisayarı bağlı değil' : b.durum === 'bekliyor' ? 'Bekleniyor' : `Yok · ${hostlar}`);
-  const al = a.alarmSayisi || {}; $('mAlarm').className = al.toplam ? 'rozet' : ''; $('mAlarm').textContent = al.toplam ? al.toplam : '';
-  const hb = a.d['SYS-IN-HB'], safe = a.d['SYS-IN-SAFE'], rem = a.d['SYS-IN-REMOTE'];
-  if (!hb || hb[2] !== 'iyi') chip('cWd', 'warn', 'PLC sayacı okunmuyor');
-  else if (safe && safe[0] && !ay.yazma) chip('cWd', '', `Sayaç ${hb[0]} · PLC kendi programında`);
-  else chip('cWd', safe && safe[0] ? 'warn' : rem && rem[0] ? 'ok' : '', `Sayaç ${hb[0]} · ${safe && safe[0] ? 'GÜVENLİ MOD' : rem && rem[0] ? 'UZAKTAN KONTROL' : 'yerel program'}`);
-  chip('cMod', ay.yazma ? 'warn' : 'ok', ay.yazma ? 'YAZMA AÇIK' : 'Salt okunur');
-  const H = durum.harita;
-  chip('cHar', H.hatalar.length ? 'bad' : '', `${H.sinyaller.length} sinyal · ${saat(H.yuklendi)}${H.hatalar.length ? ` · ${H.hatalar.length} hata` : ''}`);
-  const sorun = [...satirlar.values()].filter(r => r.kalite && r.kalite !== 'iyi').length;
-  $('bilgi').innerHTML = `<dt>PLC</dt><dd>${(a.plcDurum && a.plcDurum.length ? a.plcDurum : [{ ad:'', ...ay.plc }]).map(p => `${esc(p.ad)} ${esc(p.host)}:${p.port} · birim ${p.birim_no}${p.durum && p.durum !== 'bagli' ? ` · <b>${esc(p.durum)}</b>` : ''}`).join('<br>')}</dd><dt>Durum</dt><dd>${{ bagli:'Bağlı', kismen:'Kısmen bağlı', baglanamadi:'Bağlanamadı', koptu:'Koptu', bekliyor:'Bekleniyor', 'edge-yok':'Saha bilgisayarı bağlı değil' }[b.durum] || b.durum}${b.hata ? ' · ' + esc(b.hata) : ''}</dd>`
-    + `<dt>Son okuma</dt><dd>${b.sonTur ? saat(b.sonTur) : '—'} · ${b.turMs ?? '—'} ms · ${H.istek} istek</dd><dt>Adres tabanı</dt><dd>${ay.adres_tabani} · ${esc(ay.kelime_sirasi || '')}</dd><dt>Sorunlu sinyal</dt><dd>${sorun}</dd><dt>Harita</dt><dd>${esc(H.dosya)}</dd>`
-    + (durum.bulut === true ? `<dt>Kaynak</dt><dd>Bulut · saha bilgisayarı üzerinden</dd>`
-      : durum.bulutBag ? `<dt>Bulut</dt><dd>${durum.bulutBag.durum === 'bagli' ? 'Bağlı' : durum.bulutBag.durum === 'kapali' ? 'Kapalı (ayarlar.yerel.json yok)' : 'Ulaşılamıyor'}${durum.bulutBag.adres ? ' · ' + esc(durum.bulutBag.adres) : ''}</dd>` : '');
-  if ($('sorunlu').checked) filtrele();
+  for (const [u, g] of gruplar) { g.tr.querySelector('.n').textContent = `${g.n} sinyal`; const n = grupSorun.get(u) || 0; const e = g.tr.querySelector('.sor'); e.textContent = n ? `${n} sorunlu` : ''; e.style.color = n ? 'var(--crit)' : ''; }
+  sayac = { iyi, sorun, degisen };
+  ozet(); bilgi();
+  if (kalF === 'degisen' || kalF === 'sorun') suz();
+  if (secKod) cekmeceGuncelle();
 }
-function chip(id, cls, txt) { const c = $(id); c.className = 'chip ' + cls; c.querySelector('b').textContent = txt; }
 
-function filtrele() {
-  const q = $('ara').value.trim().toLocaleLowerCase('tr'), u = $('unite').value, so = $('sorunlu').checked, yo = $('yazilir').checked;
-  let n = 0; const gorunen = new Set();
+function ozet() {
+  const a = M.durum, n = satirlar.size, b = a.baglanti || {}, { iyi, sorun, degisen } = sayac;
+  const yazilir = [...satirlar.values()].filter(r => r.s.yazma === 'evet').length;
+  const tile = (cls, ust, deger, alt, f) => f !== undefined ? `<button class="oz ${cls}${kalF === f && f ? ' secili' : ''}" data-f="${f}"><small>${ust}</small><b>${deger}</b><span>${alt}</span></button>` : `<div class="oz ${cls}"><small>${ust}</small><b>${deger}</b><span>${alt}</span></div>`;
+  $('ozet').innerHTML = tile('', 'Sinyal', n.toLocaleString('tr-TR'), `${a.harita.istek} okuma isteği`)
+    + tile('iyi', 'Okunuyor', n ? `%${Math.round(iyi / n * 100)}` : '—', `${iyi} sinyal`)
+    + tile(sorun ? 'kotu' : 'iyi', 'Sorunlu', sorun, sorun ? 'göstermek için tıklayın' : 'sorun yok', 'sorun')
+    + tile('', 'Son 10 sn değişen', degisen, 'loop check için', 'degisen')
+    + tile(b.durum === 'bagli' ? 'iyi' : 'kotu', 'PLC turu', b.turMs != null && b.durum !== 'edge-yok' ? `${b.turMs} ms` : '—', { bagli: 'bağlı', kismen: 'kısmen bağlı', 'edge-yok': 'saha bilgisayarı yok', baglanamadi: 'bağlanamadı', koptu: 'koptu' }[b.durum] || b.durum || '')
+    + tile('', 'Yazılabilir', yazilir, M.yazma() ? 'yazma açık' : 'yazma kapalı', 'yaz');
+  $('ozet').querySelectorAll('button.oz').forEach(x => x.onclick = () => { kalF = kalF === x.dataset.f ? '' : x.dataset.f; segSec('kalSeg', kalF); suz(); ozet(); });
+}
+function bilgi() {
+  const D = M.durum, pd = D.plcDurum || [];
+  const sv = k => { const x = D.d[k]; return x && x[2] === 'iyi' ? x[0] : null; };
+  const hb = sv('SYS-IN-HB'), safe = sv('SYS-IN-SAFE'), rem = sv('SYS-IN-REMOTE');
+  $('bilgi').innerHTML = pd.map(p => `<dt>${esc(p.ad)}</dt><dd>${esc(p.host)}:${p.port} · birim ${p.birim_no} · <span class="etiket ${p.durum === 'bagli' ? 'e-ok' : 'e-bad'}">${{ bagli: 'bağlı', baglanamadi: 'bağlanamadı', koptu: 'koptu', bekliyor: 'bekleniyor' }[p.durum] || esc(p.durum)}</span></dd>`).join('')
+    + `<dt>Canlılık</dt><dd>${hb ?? '—'}</dd><dt>Mod</dt><dd>${safe ? (D.ayar.yazma ? '<span class="etiket e-warn">güvenli mod</span>' : 'PLC kendi programında') : rem ? '<span class="etiket e-ok">uzaktan kontrol</span>' : 'yerel program'}</dd>`
+    + `<dt>Yazma</dt><dd>${D.ayar.yazma ? '<span class="etiket e-warn">açık</span>' : 'kapalı (salt okunur)'}</dd><dt>Harita</dt><dd>${esc(D.harita.dosya)} · ${M.saat(D.harita.yuklendi)}</dd>`
+    + (D.bulut === true ? '' : `<dt>Bulut</dt><dd>${D.bulutBag && D.bulutBag.durum === 'bagli' ? 'bağlı' : D.bulutBag && D.bulutBag.adres ? 'ulaşılamıyor' : 'kapalı'}</dd>`);
+  const u = $('uzaktan');
+  if (yaz && M.rol(D.bulut ? 'yonetici' : 'operator')) {
+    if (!u.dataset.kurulu) {
+      u.innerHTML = '<button class="btn" id="uIste">Uzaktan kontrol iste</button><button class="btn ghost" id="uBirak">Bırak</button>';
+      $('uIste').onclick = async () => { if (await M.kutu({ baslik: 'PLC\'den uzaktan kontrol istensin mi?', govde: '<p>Pano anahtarı Otomatik olan ünitelerde PLC bilgisayarın hedeflerini uygulamaya başlar. Watchdog sayacı durursa PLC 10 saniyede kendi programına döner.</p>', dugmeler: [{ etiket: 'Vazgeç', sinif: 'ghost', deger: false }, { etiket: 'İste', deger: true }] })) M.komut('uzaktan', { iste: true }); };
+      $('uBirak').onclick = () => M.komut('uzaktan', { iste: false });
+      u.dataset.kurulu = '1';
+    }
+  } else { u.innerHTML = ''; delete u.dataset.kurulu; }
+}
+
+function suz() {
+  const q = $('ara').value.trim().toLocaleLowerCase('tr'), un = $('unite').value, simdi = Date.now();
+  let n = 0; const gorunen = new Map();
   for (const r of satirlar.values()) {
-    const g = (!q || r.tr.dataset.ara.includes(q)) && (!u || r.tr.dataset.u === u) && (!so || (r.kalite && r.kalite !== 'iyi')) && (!yo || r.s.yazma === 'evet');
-    r.tr.hidden = !g; if (g) { n++; gorunen.add(r.tr.dataset.u); }
+    const u = r.tr.dataset.u, v = M.durum.d[r.s.kod];
+    const g = (!q || r.ara.includes(q)) && (!un || u === un) && (!turF || r.t === turF)
+      && (!kalF || (kalF === 'sorun' ? r.kalite !== 'iyi' && r.kalite !== 'yok' : kalF === 'degisen' ? !!(v && v[3] && simdi - v[3] < 10000) : r.s.yazma === 'evet'));
+    if (g) { n++; gorunen.set(u, (gorunen.get(u) || 0) + 1); }
+    r.tr.hidden = !g || kapali.has(u);
+    if (!r.tr.hidden) r.zm.textContent = once(v && v[3]);
   }
-  document.querySelectorAll('tr.grp').forEach(g => g.hidden = !gorunen.has(g.dataset.u));
+  for (const [u, g] of gruplar) g.tr.hidden = !gorunen.has(u);
   $('say').textContent = `${n} / ${satirlar.size} sinyal`;
 }
-['ara', 'unite', 'sorunlu', 'yazilir'].forEach(id => $(id).addEventListener('input', filtrele));
+function segSec(id, v) { $(id).querySelectorAll('button').forEach(b => b.classList.toggle('secili', b.dataset.v === v)); }
+$('turSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; turF = b.dataset.v; segSec('turSeg', turF); suz(); };
+$('kalSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; kalF = b.dataset.v; segSec('kalSeg', kalF); suz(); ozet(); };
+$('ara').addEventListener('input', suz); $('unite').addEventListener('change', suz);
+addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('ara').focus(); } if (e.key === 'Escape') kapat(); });
+
+/* ---------- ayrıntı çekmecesi ---------- */
+function ac(kod, sessiz) {
+  const r = satirlar.get(kod); if (!r) return;
+  if (secKod && satirlar.get(secKod)) satirlar.get(secKod).tr.classList.remove('secili');
+  secKod = kod; r.tr.classList.add('secili');
+  const s = r.s, yazilir = yaz && s.yazma === 'evet';
+  $('cKod').textContent = s.kod; $('cAc').textContent = s.aciklama;
+  $('cGov').innerHTML = `<div class="buyuk-deger" id="cDeg">—</div><div id="cKal"></div>
+    ${yazilir ? `<h4>Hedef yaz</h4><div class="yazkutu"><input id="cYaz" inputmode="decimal" placeholder="${s.min ?? ''}–${s.max ?? ''}" aria-label="Yeni değer"><span>${esc(s.birim)}</span><button class="btn" id="cYazBtn">Yaz</button></div><div class="mesaj" id="cYazM"></div><p class="ipucu">Aralık ${s.min ?? '—'}–${s.max ?? '—'}${s.adim ? ` · bir seferde en çok ${s.adim}` : ''}. Değer PLC'ye yazılır ve geri okunarak doğrulanır.</p>` : ''}
+    <h4>Son değerler <select id="cSaat" style="font-size:12px;padding:2px 6px;margin-left:6px"><option value="1">1 saat</option><option value="6">6 saat</option><option value="24" selected>24 saat</option><option value="168">7 gün</option></select></h4><svg class="trend" id="cTrend"></svg>
+    <h4>Bilgi</h4><dl class="bilgi">
+      <dt>Adres</dt><dd class="kod">${esc(ALAN[s.alan])} ${esc(s.adres)} <button class="btn ghost kucuk" id="cKopya" title="Kodu kopyala">Kopyala</button></dd>
+      <dt>Protokol</dt><dd>${s.protokol} · ${esc(s.tip)}${s.olcek !== 1 ? ` · ×${esc(s.olcek)}` : ''}${s.ofset ? ` · +${esc(s.ofset)}` : ''}</dd>
+      <dt>Ham</dt><dd class="kod" id="cHam">—</dd><dt>Son değişim</dt><dd id="cZm">—</dd>
+      ${s.yazma ? `<dt>Yazma</dt><dd>${s.yazma === 'evet' ? `evet · ${s.min ?? ''}–${s.max ?? ''} ${esc(s.birim)}` : 'yalnız servis'}${s.geri ? ` · geri bildirim ${esc(s.geri)}` : ''}</dd>` : ''}
+      <dt>Kart / kanal</dt><dd>${esc(s.kart || '— (henüz yok)')}</dd><dt>PLC</dt><dd>${esc(s.plc || '')}</dd>${s.grup ? `<dt>Grup</dt><dd>${esc(s.grup)}</dd>` : ''}
+    </dl>
+    <p class="ipucu"><a href="/ayarlar#${esc(M.unite(s.kod))}">${esc(M.unite(s.kod))} ayarları</a> · <a href="/tesis">Genel bakış</a></p>`;
+  $('cek').classList.add('acik');
+  history.replaceState(null, '', '#' + encodeURIComponent(s.kod));
+  cekmeceGuncelle();
+  $('cKopya').onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText(s.kod); M.tost('Kod kopyalandı', 'ok'); };
+  $('cSaat').onchange = () => trend(s);
+  if (yazilir) {
+    const gonder = async () => {
+      const v = M.sayi($('cYaz').value); if (v == null) { $('cYazM').className = 'mesaj bad'; $('cYazM').textContent = 'Sayı girin'; return; }
+      $('cYazM').className = 'mesaj'; $('cYazM').textContent = 'Yazılıyor…';
+      const x = await M.komut('yaz', { kod: s.kod, deger: v }, { sessiz: true });
+      $('cYazM').className = 'mesaj ' + (x.ok ? 'ok' : 'bad'); $('cYazM').textContent = x.ok ? (x.j.atlandi ? x.j.mesaj : 'Yazıldı; PLC\'den geri okunuyor') : x.j.hata;
+    };
+    $('cYazBtn').onclick = gonder; $('cYaz').onkeydown = e => { if (e.key === 'Enter') gonder(); };
+  }
+  if (!sessiz) trend(s);
+}
+function cekmeceGuncelle() {
+  const r = satirlar.get(secKod); if (!r || !$('cDeg')) return;
+  const v = M.durum.d[secKod], s = r.s, [deger, ham, kalite, degisti, hata] = v || [null, null, 'yok', 0, ''];
+  $('cDeg').textContent = kalite === 'iyi' ? (s.tip === 'bool' ? (deger ? '1 · açık' : '0 · kapalı') : yazi(deger, s)) : '—';
+  const y = (M.durum.yazmalar || {})[secKod];
+  $('cKal').innerHTML = `<span class="kal k-${esc(kalite)}">${KAL[kalite] || esc(kalite)}</span>${hata ? ` <span class="ipucu">${esc(hata)}</span>` : ''}${y && Date.now() - y.zaman < 600000 ? ` <span class="etiket ${{ uygulandi: 'e-ok', farkli: 'e-bad', hata: 'e-bad' }[y.durum] || 'e-warn'}">${{ uygulandi: 'PLC uyguladı', farkli: 'PLC farklı', hata: 'yazılamadı', bekliyor: 'doğrulanıyor' }[y.durum] || esc(y.durum)} · ${esc(y.istenen)}</span>` : ''}`;
+  $('cHam').textContent = ham == null ? '—' : String(ham); $('cZm').textContent = degisti ? `${M.saat(degisti)} (${once(degisti)} önce)` : '—';
+}
+async function trend(s) {
+  $('cTrend').innerHTML = `<text x="16" y="28" fill="${M.renk('--mut')}" font-size="12">Yükleniyor…</text>`;
+  const kodlar = [s.kod]; if (s.geri) kodlar.push(s.geri);
+  const x = await M.komut('gecmis', { kodlar, saat: +$('cSaat').value }, { sessiz: true });
+  if (!x.ok || secKod !== s.kod) return;
+  M.trend($('cTrend'), x.j.kodlar.map((k, i) => ({ ad: k === s.kod ? 'değer' : 'geri bildirim', renk: i ? '#e06a00' : '#2f6fed', kalin: !i, kesik: !!i, noktalar: x.j.satirlar.map(r => [r[0], r[i + 1]]) })));
+}
+function kapat() { $('cek').classList.remove('acik'); if (secKod && satirlar.get(secKod)) satirlar.get(secKod).tr.classList.remove('secili'); secKod = ''; history.replaceState(null, '', location.pathname); }
+$('cKapat').onclick = kapat;
 
 function olayEkle(o) {
   const li = document.createElement('li'); li.className = o.tur;
-  li.innerHTML = `<time>${saat(o.t)}</time>${esc(o.mesaj)}`;
+  li.innerHTML = `<time>${M.saat(o.t)}</time><span>${esc(o.mesaj)}</span>`;
   $('olaylar').prepend(li);
-  while ($('olaylar').children.length > 200) $('olaylar').lastChild.remove();
+  while ($('olaylar').children.length > 150) $('olaylar').lastChild.remove();
 }
-function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]); }
 
-async function uzaktan(iste) {
-  if (iste && !confirm('PLC\'den uzaktan kontrol istenecek. Panodaki anahtarı Otomatik olan ünitelerde PLC bilgisayarın hedeflerini uygulamaya başlar. Onaylıyor musunuz?')) return;
-  const r = await fetch('/api/uzaktan', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ iste }) });
-  if (!r.ok) alert((await r.json()).hata);
-}
-$('uIste').onclick = () => uzaktan(true); $('uBirak').onclick = () => uzaktan(false);
-
-const es = new EventSource('/api/akis');
-es.addEventListener('degerler', e => { if (durum) guncelle(JSON.parse(e.data)); });
-es.addEventListener('harita', () => yukle());
-es.addEventListener('olay', e => olayEkle(JSON.parse(e.data)));
-es.onerror = () => chip('cBag', 'bad', 'Servise ulaşılamıyor');
-yukle();
+M.basla({
+  kur() { kur(); $('olaylar').innerHTML = ''; (M.durum.olaylar || []).slice().reverse().forEach(olayEkle); },
+  degerler() { guncelle(); },
+  olay: olayEkle,
+  tema() { if (secKod) trend(satirlar.get(secKod).s); },
+});
+// derin bağlantı: /sinyaller#B1-IN-T1
+setTimeout(() => { const k = decodeURIComponent(location.hash.slice(1)); if (k && satirlar.has(k)) { ac(k); satirlar.get(k).tr.scrollIntoView({ block: 'center' }); } }, 800);
 })();
 </script>
 </body>

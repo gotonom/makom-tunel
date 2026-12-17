@@ -6,6 +6,16 @@ const SAYFALAR = [['/tesis', 'Genel bakış'], ['/bunker.html', 'Bunker'], ['/tu
 const ROL = { izleyici: 1, operator: 2, yonetici: 3 };
 const ROL_ADI = { izleyici: 'izleyici', operator: 'operatör', yonetici: 'yönetici' };
 const M = window.M = { durum: null, dinle: {} };
+// tema: kullanıcının seçimi, yoksa işletim sisteminin ayarı (gece vardiyası için koyu)
+const temaKayit = (() => { try { return localStorage.getItem('makom-tema'); } catch (e) { return null; } })();
+document.documentElement.dataset.tema = temaKayit || (matchMedia('(prefers-color-scheme: dark)').matches ? 'koyu' : 'acik');
+M.temaDegistir = () => {
+  const yeni = document.documentElement.dataset.tema === 'koyu' ? 'acik' : 'koyu';
+  document.documentElement.dataset.tema = yeni; try { localStorage.setItem('makom-tema', yeni); } catch (e) { /* */ }
+  const b = document.getElementById('temaBtn'); if (b) b.textContent = yeni === 'koyu' ? '☀' : '☾';
+  if (M.dinle.tema) M.dinle.tema(yeni);
+};
+M.renk = ad => getComputedStyle(document.documentElement).getPropertyValue(ad).trim();
 const $ = id => document.getElementById(id);
 M.$ = $;
 M.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -66,7 +76,8 @@ function ust() {
   h.className = 'ust';
   const bulut = D.bulut === true;
   h.innerHTML = `<h1>MAKOM · ${bulut ? 'bulut' : 'saha'}</h1><nav>${SAYFALAR.map(([u, ad]) => `<a href="${u}"${location.pathname === u ? ' class="secili"' : ''}>${ad}${u === '/alarmlar' ? `<span id="ustAlarm"></span>` : ''}</a>`).join('')}</nav>
-    <div class="sag"><span id="ustBag"></span>${bulut ? `<span>${M.esc(D.ben.kim)} · ${ROL_ADI[D.ben.rol] || D.ben.rol}</span><button id="cikis">Çıkış</button>` : '<span>yerel panel</span>'}</div>`;
+    <div class="sag"><span id="ustBag"></span>${bulut ? `<span>${M.esc(D.ben.kim)} · ${ROL_ADI[D.ben.rol] || D.ben.rol}</span>` : '<span>yerel panel</span>'}<button class="tema" id="temaBtn" title="Açık / koyu tema" aria-label="Temayı değiştir">${document.documentElement.dataset.tema === 'koyu' ? '☀' : '☾'}</button>${bulut ? '<button id="cikis">Çıkış</button>' : ''}</div>`;
+  $('temaBtn').onclick = M.temaDegistir;
   if (bulut) $('cikis').onclick = async () => { await fetch('/api/cikis', { method: 'POST', headers: { 'Content-Type': 'application/json' } }); location.href = '/giris'; };
   let bant = document.getElementById('ustBant');
   if (!bant) { bant = document.createElement('div'); bant.id = 'ustBant'; h.after(bant); }
@@ -127,12 +138,12 @@ M.basla = async dinle => {
 M.trend = (svg, seriler) => {
   const W = svg.clientWidth || 800, Hh = 200, p = { l: 44, r: 10, t: 10, b: 22 };
   const hepsi = seriler.flatMap(s => s.noktalar.filter(x => x[1] != null));
-  if (!hepsi.length) { svg.innerHTML = `<text x="${W / 2}" y="100" text-anchor="middle" fill="#5b6478" font-size="13">Bu aralıkta kayıt yok (değerler dakikada bir kaydedilir)</text>`; return; }
+  if (!hepsi.length) { svg.innerHTML = `<text x="${W / 2}" y="100" text-anchor="middle" fill="${M.renk('--mut')}" font-size="13">Bu aralıkta kayıt yok (değerler dakikada bir kaydedilir)</text>`; return; }
   const t0 = Math.min(...hepsi.map(x => x[0])), t1 = Math.max(...hepsi.map(x => x[0])) || t0 + 1;
   let v0 = Math.min(...hepsi.map(x => x[1])), v1 = Math.max(...hepsi.map(x => x[1])); if (v1 - v0 < 1) { v0 -= 0.5; v1 += 0.5; }
   const X = t => p.l + (t - t0) / Math.max(1, t1 - t0) * (W - p.l - p.r), Y = v => p.t + (1 - (v - v0) / (v1 - v0)) * (Hh - p.t - p.b);
-  let g = `<g font-size="11" fill="#5b6478">`;
-  for (let i = 0; i <= 4; i++) { const v = v0 + (v1 - v0) * i / 4; g += `<line x1="${p.l}" x2="${W - p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef1f7"/><text x="${p.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toLocaleString('tr-TR', { maximumFractionDigits: 1 })}</text>`; }
+  let g = `<g font-size="11" fill="${M.renk('--mut')}">`;
+  for (let i = 0; i <= 4; i++) { const v = v0 + (v1 - v0) * i / 4; g += `<line x1="${p.l}" x2="${W - p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${M.renk('--line')}"/><text x="${p.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toLocaleString('tr-TR', { maximumFractionDigits: 1 })}</text>`; }
   for (let i = 0; i <= 4; i++) { const t = t0 + (t1 - t0) * i / 4; g += `<text x="${X(t)}" y="${Hh - 6}" text-anchor="middle">${new Date(t).toLocaleString('tr-TR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</text>`; }
   g += '</g>';
   for (const s of seriler) {

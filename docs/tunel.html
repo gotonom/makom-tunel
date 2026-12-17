@@ -1159,7 +1159,13 @@ function liveApply(a){
   s.alarms = al.map(x => ({ k: x.id, sev: ONC_SEV[x.oncelik] || 'warn', msg: x.mesaj, resp: x.yapilacak || '—', geldi: x.geldi }));
   s.since = {}; s.alarms.forEach(x => s.since[x.k] = 0);
   render(); liveRender();
+  if (window.MakomBar) { MakomBar.komutKart($('manualPanel'), u, TUNEL_KOMUT, LIVE.durum); MakomBar.komutGuncelle(a, u); }
 }
+const TUNEL_KOMUT = [
+  { ad:'Fan A', tur:'bool', kod:'OUT-S1-A', geri:'IN-S1-A' }, { ad:'Fan A hızı', tur:'yuzde', kod:'OUT-F1-A', geri:'IN-F1-A-APP' },
+  { ad:'Fan B', tur:'bool', kod:'OUT-S1-B', geri:'IN-S1-B' }, { ad:'Fan B hızı', tur:'yuzde', kod:'OUT-F1-B', geri:'IN-F1-B-APP' },
+  { ad:'Taze hava damperi', tur:'yuzde', kod:'OUT-D-A', geri:'IN-D-A-APP' }, { ad:'Dönüş damperi', tur:'yuzde', kod:'OUT-D-B', geri:'IN-D-B-APP' },
+];
 // render() simülasyon formülleriyle çizer; canlıda ölçülen değerler üzerine yazılır
 function liveRender(){
   const L = s.live || {}, H = hide, nf = x => x == null ? '—' : fmt(x, 0);
@@ -1186,13 +1192,13 @@ const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&
 function startLive(j){
   // üstte canlı sayfalar menüsü
   const mb = document.createElement('script'); mb.src = '/canli-bar.js'; mb.onload = () => window.MakomBar && MakomBar.kur(j); document.head.appendChild(mb);
-  LIVE = { n: liveTunel(), son: null, bag: false, alarmlar: (j.alarmlar && j.alarmlar.aktif) || [], programlar: j.programlar || {}, bulut: j.bulut === true };
+  LIVE = { n: liveTunel(), son: null, bag: false, alarmlar: (j.alarmlar && j.alarmlar.aktif) || [], programlar: j.programlar || {}, bulut: j.bulut === true, durum: j };
   Object.keys(SC).forEach(k => SC[k] = false); MAN.fan.on = MAN.damper.on = false;
   const dt = $('demoTag'); dt.textContent = LIVE.bulut ? 'CANLI · BULUT' : 'CANLI · PLC'; dt.style.background = '#1b7f4b'; dt.style.color = '#fff';
   document.querySelector('.card.demo').hidden = true; $('manualPanel').hidden = true; $('scList').hidden = true; $('clearSc').hidden = true;
   const h = document.querySelector('#alarmPanel h2'); if (h) h.textContent = 'ALARMLAR';
   const hint = document.querySelector('#alarmPanel .hint'); if (hint) hint.innerHTML = 'PLC değerlerinden servisin alarm kurallarıyla çıkar. Onay ve rafa kaldırma <a href="/alarmlar">Alarmlar</a> sayfasında; parametre ve program <a href="/ayarlar">Ayarlar</a> sayfasında.';
-  document.querySelectorAll('.hint, .sub, span').forEach(x => { if (x.children.length === 0 && /simülasyonu başlatmak/.test(x.textContent)) x.textContent = 'etap PLC\'deki PAR-ETAP değerinden; program Ayarlar sayfasından'; });
+  document.querySelectorAll('.hint, .sub, span, small').forEach(x => { if (x.children.length === 0 && /simülasyonu başlatmak/.test(x.textContent)) x.textContent = '· etap PLC\'deki PAR-ETAP değerinden; program Ayarlar sayfasından'; });
   liveApply(j);
   const es = new EventSource('/api/akis');
   es.addEventListener('degerler', e => liveApply(JSON.parse(e.data)));

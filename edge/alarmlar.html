@@ -11,7 +11,7 @@ tr.a-aktif.onaysiz td:first-child{box-shadow:inset 4px 0 0 var(--crit)}
 tr.a-aktif.onaysiz.o-y td:first-child{box-shadow:inset 4px 0 0 #e06a00}
 tr.a-dondu td{color:var(--mut)}
 tr.a-raf td{color:var(--mut);background:#fafbfd}
-@keyframes yan{50%{background:#fff1f1}}
+@keyframes yan{50%{background:var(--bad-bg)}}
 tr.a-aktif.onaysiz.kritik td{animation:yan 2s infinite}
 .yap{font-size:12.5px;color:var(--mut)}
 </style>
@@ -26,7 +26,7 @@ tr.a-aktif.onaysiz.kritik td{animation:yan 2s infinite}
   <div class="kart"><h2>Ünite blokajı <small>boş bunker, temizlikteki oda: o ünitenin alarmları değerlendirilmez; en çok 72 saat, ünitede program başlayınca kendiliğinden kalkar</small></h2>
     <div id="bloklar"></div>
     <div class="satir" style="margin-top:8px" id="blokEkle"><select id="bUnite"></select><input id="bNeden" placeholder="Neden (ör. bunker boş)" style="width:260px"><select id="bSaat"><option value="8">8 saat</option><option value="24" selected>24 saat</option><option value="72">72 saat</option></select><button class="btn ghost" id="bBtn">Blokla</button></div></div>
-  <div class="kart"><h2>Alarm geçmişi <small>son 200 olay; tamamı saha bilgisayarında kayit/alarmlar-AY.jsonl</small><span style="flex:1"></span><input type="search" id="gAra" placeholder="Ara (ünite, mesaj, kişi)"></h2>
+  <div class="kart"><h2>Alarm geçmişi <small>son 200 olay; tamamı saha bilgisayarında kayit/alarmlar-AY.jsonl</small><span style="flex:1"></span><select id="gOnc" aria-label="Öncelik"><option value="">Bütün öncelikler</option><option value="kritik">Kritik</option><option value="yuksek">Yüksek</option><option value="orta">Orta</option><option value="dusuk">Düşük</option></select><input type="search" id="gAra" placeholder="Ara (ünite, mesaj, kişi)"></h2>
     <div style="max-height:480px;overflow:auto"><table class="t"><thead><tr><th>Zaman</th><th>Olay</th><th>Öncelik</th><th>Mesaj</th><th>Kim</th></tr></thead><tbody id="gTb"></tbody></table></div></div>
   <div class="kart"><h2>Alarm kuralları <small id="kOzet"></small><span style="flex:1"></span><button class="btn ghost kucuk" id="kIndir">CSV indir</button><button class="btn kucuk" id="kDuzenle">Kuralları düzenle</button></h2>
     <div id="kHata"></div>
@@ -81,10 +81,11 @@ $('bBtn').onclick = async () => { const r = await M.komut('alarm-blok', { unite:
 
 function gecmisCiz() {
   const q = $('gAra').value.trim().toLocaleLowerCase('tr');
-  const l = (M.durum.alarmlar.gecmis || []).filter(g => !q || `${g.kod} ${g.mesaj} ${g.kim || ''}`.toLocaleLowerCase('tr').includes(q));
+  const o = $('gOnc').value;
+  const l = (M.durum.alarmlar.gecmis || []).filter(g => (!q || `${g.kod} ${g.mesaj} ${g.kim || ''}`.toLocaleLowerCase('tr').includes(q)) && (!o || g.oncelik === o));
   $('gTb').innerHTML = l.length ? l.map(g => { const o = OLAY[g.olay] || [g.olay, 'e-mut']; return `<tr><td style="white-space:nowrap">${M.tarih(g.t)}</td><td><span class="etiket ${o[1]}">${o[0]}</span></td><td>${g.oncelik ? `<span class="etiket o-${M.ONCELIK(g.oncelik)}">${ONC[g.oncelik] || ''}</span>` : ''}</td><td>${esc(g.mesaj)}</td><td>${esc(g.kim || '')}</td></tr>`; }).join('') : '<tr><td colspan="5" class="yok">Kayıt yok.</td></tr>';
 }
-$('gAra').oninput = gecmisCiz;
+$('gAra').oninput = gecmisCiz; $('gOnc').onchange = gecmisCiz;
 
 function kuralCiz() {
   const K = M.durum.kurallar, yon = M.rol('yonetici');
