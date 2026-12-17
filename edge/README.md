@@ -26,6 +26,7 @@ Kontrol PLC'de kalır. Bu sistem PLC'yi okur, alarmları değerlendirir, reçete
 
 | Sayfa | Ne yapılır | En az rol (bulutta) |
 |---|---|---|
+| `/tesis` | Genel bakış: bağlantı hattı (PLC → switch → saha bilgisayarı → bulut), her ünite bir kart (sıcaklık, problar, fan, alarm, program adımı), PLC rafı (güç, CPU, I/O kartları; her kanal canlı led/değer, tıklayınca ayrıntı). Kart/kanal sütunu dolunca raf gerçek kart düzenini gösterir | izleyici |
 | `/sinyaller` | Bütün sinyaller canlı, kalite, loop check; tek tek hedef yazma; uzaktan kontrol isteği | izleyici (yazma: operatör) |
 | `/ayarlar` | Ünite seçilir: ölçümler, PLC parametreleri (gözden geçir → yaz → geri oku), program başlat/duraklat/sonraki adım/durdur, son 24 saat grafiği, ünitenin değişiklik kaydı. "Reçeteler" sekmesi: reçete düzenleyici | izleyici (yazma ve program: operatör, reçete kaydı: yönetici) |
 | `/alarmlar` | Etkin alarmlar, onay, rafa kaldırma (nedenli, en çok 24 saat), ünite blokajı (boş bunker), geçmiş, kurallar ve kural düzenleme | izleyici (onay: operatör, kural: yönetici) |

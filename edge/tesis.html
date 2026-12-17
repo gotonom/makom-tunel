@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MAKOM · Genel bakış</title>
+<link rel="stylesheet" href="/ortak.css">
+<style>
+:root{--raf:#1b2230;--raf2:#232c3d;--modul:#2c3445;--modul2:#353e52;--yazi:#c9d2e3;--soluk:#7f8aa3;--led-ok:#38e07b;--led-warn:#ffb020;--led-bad:#ff4d4f;--led-off:#3a4356;--kablo:#2f6fed}
+body{background:#eef1f6}
+.ust-izgara{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+
+/* ---------- ağ hattı ---------- */
+.hat{background:linear-gradient(135deg,#0a2463,#14327f);border-radius:14px;padding:18px 22px;color:#fff;display:flex;align-items:center;gap:0;overflow-x:auto;box-shadow:0 10px 30px rgba(10,36,99,.18)}
+.dugum{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:120px;text-align:center}
+.dugum .kutu{width:64px;height:48px;border-radius:10px;background:rgba(255,255,255,.1);display:grid;place-items:center;position:relative;border:1px solid rgba(255,255,255,.18)}
+.dugum .kutu svg{width:34px;height:34px;stroke:#fff;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dugum b{font-size:13px;font-weight:600}.dugum small{font-size:11.5px;opacity:.75;max-width:150px;line-height:1.3}
+.dugum .nokta{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;background:var(--led-off);border:2px solid #0a2463}
+.dugum .nokta.ok{background:var(--led-ok);box-shadow:0 0 10px var(--led-ok)}.dugum .nokta.bad{background:var(--led-bad);box-shadow:0 0 10px var(--led-bad)}.dugum .nokta.warn{background:var(--led-warn)}
+.kablo{flex:1 1 60px;min-width:50px;height:4px;border-radius:2px;background:rgba(255,255,255,.18);position:relative;overflow:hidden;margin:0 4px 26px}
+.kablo.akiyor::after{content:'';position:absolute;top:0;left:-30%;width:30%;height:100%;background:linear-gradient(90deg,transparent,#7fb0ff,transparent);animation:ak 1.4s linear infinite}
+.kablo.ters.akiyor::after{animation-direction:reverse}
+.kablo.kopuk{background:repeating-linear-gradient(90deg,rgba(255,77,79,.7) 0 6px,transparent 6px 12px)}
+@keyframes ak{to{left:100%}}
+
+/* ---------- tesis kartları ---------- */
+.bolum-baslik{display:flex;align-items:baseline;gap:10px;margin:6px 0 10px}
+.bolum-baslik h2{margin:0;font-size:16px;color:var(--navy)}.bolum-baslik small{color:var(--mut)}
+.sinif{margin-bottom:14px}
+.sinif h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 8px;font-weight:600}
+.kartlar{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px}
+.uk{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 13px;cursor:pointer;position:relative;transition:transform .12s,box-shadow .12s;overflow:hidden}
+.uk:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(10,36,99,.12)}
+.uk.secili{outline:2px solid var(--navy);outline-offset:-1px}
+.uk::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:#cfd6e4}
+.uk.d-ok::before{background:var(--ok)}.uk.d-warn::before{background:#e0a100}.uk.d-bad::before{background:var(--crit)}.uk.d-off::before{background:#cfd6e4}
+.uk .bas{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.uk .bas b{font-size:15px;color:var(--navy)}
+.uk .buyuk{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;margin:6px 0 0;letter-spacing:-.01em}
+.uk .buyuk small{font-size:13px;color:var(--mut);font-weight:500;margin-left:2px}
+.uk .alt{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.uk .prog{font-size:11.5px;color:var(--ink);margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uk .cubuk{height:4px;border-radius:3px;background:#eef1f7;margin-top:4px;overflow:hidden}.uk .cubuk i{display:block;height:100%;background:var(--navy)}
+.fan{width:16px;height:16px;display:inline-block;vertical-align:-3px}
+.fan.doner{animation:don 1s linear infinite}@keyframes don{to{transform:rotate(360deg)}}
+.prob{display:flex;gap:2px;margin-top:6px;height:18px;align-items:flex-end}
+.prob i{flex:1;border-radius:2px;background:#cfd6e4;min-height:3px}
+
+/* ---------- PLC rafı ---------- */
+.raf-kap{background:var(--raf);border-radius:16px;padding:18px 18px 22px;color:var(--yazi);box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 14px 34px rgba(16,22,34,.25)}
+.raf-ust{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
+.raf-ust h2{margin:0;font-size:15px;color:#fff;font-weight:600}
+.raf-ust small{color:var(--soluk)}
+.raf-ust .sag{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.cip{font:inherit;font-size:12.5px;background:var(--modul);color:var(--yazi);border:1px solid #3d475d;border-radius:20px;padding:4px 11px;cursor:pointer}
+.cip.secili{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.ray{position:relative;display:flex;gap:6px;align-items:stretch;padding:14px 12px 16px;background:linear-gradient(#2a3242,#202736);border-radius:10px;overflow-x:auto;margin-bottom:12px}
+.ray::before{content:'';position:absolute;left:0;right:0;top:50%;height:26px;transform:translateY(-50%);background:repeating-linear-gradient(90deg,#8a93a6 0 2px,#a7afbf 2px 22px,#8a93a6 22px 24px);opacity:.25;border-top:1px solid #9aa3b5;border-bottom:1px solid #6f788c}
+.ray-ad{position:absolute;left:12px;top:-1px;font-size:11px;color:var(--soluk);background:#202736;padding:0 6px;border-radius:0 0 6px 6px;letter-spacing:.04em}
+.mod{position:relative;flex:0 0 auto;background:linear-gradient(180deg,var(--modul2),var(--modul));border:1px solid #444e64;border-radius:6px;width:124px;padding:16px 7px 26px;box-shadow:0 4px 0 #141924,0 10px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08);display:flex;flex-direction:column;gap:6px}
+.mod.genis{width:156px}
+/* üstte havalandırma yarıkları, altta vidalı klemens */
+.mod::before{content:'';position:absolute;left:10px;right:10px;top:5px;height:6px;background:repeating-linear-gradient(90deg,#141924 0 3px,transparent 3px 7px);border-radius:2px;opacity:.9}
+.mod .klemens{position:absolute;left:5px;right:5px;bottom:5px;height:15px;background:#d9dde5;border-radius:3px;display:flex;gap:2px;padding:2px 3px;box-shadow:inset 0 -2px 0 #b4bac7}
+.mod .klemens i{flex:1;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f4f6fa 0 25%,#8e96a8 30% 45%,#c7ccd6 50%);max-width:11px}
+.psu{width:86px;background:linear-gradient(180deg,#3b4458,#2e3646)}
+.psu .volt{font-size:20px;font-weight:700;color:#fff;letter-spacing:-.02em;margin-top:6px}.psu small{font-size:10px;color:var(--soluk)}
+.mod .etk{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;letter-spacing:.05em;color:#fff;font-weight:600}
+.mod .etk span{font-weight:500;color:var(--soluk)}
+.mod .model{font-size:10px;color:var(--soluk);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mod .serit{height:3px;border-radius:2px}
+.s-di{background:#3fa7ff}.s-do{background:#ffb020}.s-ai{background:#38e07b}.s-ao{background:#c07bff}.s-par{background:#7f8aa3}.s-cpu{background:#2f6fed}
+.kanallar{display:grid;grid-template-columns:1fr;gap:3px}
+.kn{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--yazi);cursor:pointer;border-radius:3px;padding:1px 2px;min-width:0}
+.kn:hover{background:rgba(255,255,255,.07)}
+.kn .no{color:var(--soluk);width:13px;text-align:right;flex:0 0 auto;font-variant-numeric:tabular-nums}
+.led{width:8px;height:8px;border-radius:50%;background:var(--led-off);flex:0 0 auto;box-shadow:inset 0 -1px 1px rgba(0,0,0,.4);transition:background .2s,box-shadow .2s}
+.led.on{background:var(--led-ok);box-shadow:0 0 6px var(--led-ok)}.led.on.do{background:var(--led-warn);box-shadow:0 0 6px var(--led-warn)}
+.led.bad{background:var(--led-bad);box-shadow:0 0 6px var(--led-bad)}.led.warn{background:var(--led-warn)}
+.kn .ad{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.kn .deg{font-variant-numeric:tabular-nums;color:#fff;font-weight:600;flex:0 0 auto}
+.kn .bar{flex:0 0 26px;height:5px;border-radius:3px;background:#1a202c;overflow:hidden}.kn .bar i{display:block;height:100%;background:var(--led-ok)}
+.kn.kotu .deg{color:var(--led-bad)}.kn.kotu .bar i{background:var(--led-bad)}
+.kn.flas{animation:fl 1.2s ease-out}@keyframes fl{0%{background:rgba(255,213,79,.35)}100%{background:transparent}}
+/* CPU */
+.cpu{width:170px}
+.cpu .ledler{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;font-size:10.5px;align-items:center}
+.cpu .ekran{background:#0d1a12;color:#6dff9e;font-family:ui-monospace,Menlo,monospace;font-size:11px;border-radius:4px;padding:5px 6px;line-height:1.35;border:1px solid #20352a;box-shadow:inset 0 0 8px rgba(0,0,0,.6)}
+.port{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--soluk)}
+.rj45{width:26px;height:20px;background:#111621;border:1px solid #4a5468;border-radius:3px;position:relative}
+.rj45::before{content:'';position:absolute;left:5px;right:5px;bottom:3px;height:8px;background:#0a0d14;border-radius:1px}
+.rj45 i{position:absolute;top:2px;width:5px;height:3px;border-radius:1px;background:var(--led-off)}
+.rj45 i:first-child{left:3px}.rj45 i:last-child{right:3px}
+.rj45.link i:first-child{background:var(--led-ok);box-shadow:0 0 4px var(--led-ok)}
+.rj45.link.akt i:last-child{background:var(--led-warn);animation:yanson .25s steps(2) infinite}
+@keyframes yanson{50%{opacity:.2}}
+.not-sanal{font-size:12px;color:var(--soluk);margin:0 0 10px}
+.lejant{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--soluk);margin-top:4px}
+.lejant span{display:flex;align-items:center;gap:5px}.lejant i{width:12px;height:3px;border-radius:2px;display:inline-block}
+
+/* detay çekmecesi */
+#detay{position:fixed;right:16px;bottom:16px;width:330px;background:#fff;border-radius:12px;box-shadow:0 18px 50px rgba(10,36,99,.28);padding:14px 16px;z-index:40;display:none}
+#detay.acik{display:block}
+#detay h3{margin:0 0 4px;font-size:14px;color:var(--navy);font-family:ui-monospace,Menlo,monospace}
+#detay .kapat{position:absolute;right:10px;top:8px;border:0;background:none;font-size:18px;cursor:pointer;color:var(--mut)}
+#detay dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12.5px;margin:8px 0 0}#detay dt{color:var(--mut)}#detay dd{margin:0}
+#detay .buyuk{font-size:28px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.kablo.akiyor::after,.fan.doner,.rj45.link.akt i:last-child,.kn.flas{animation:none}}
+</style>
+</head>
+<body>
+<header class="ust"></header>
+<main class="sayfa ust-izgara">
+  <section class="hat" id="hat" aria-label="Bağlantı hattı"></section>
+
+  <section>
+    <div class="bolum-baslik"><h2>Tesis</h2><small id="tesisOzet"></small></div>
+    <div id="tesis"></div>
+  </section>
+
+  <section class="raf-kap" aria-label="PLC rafı">
+    <div class="raf-ust"><h2 id="rafBaslik">PLC rafı</h2><small id="rafAlt"></small><div class="sag" id="rafSecim"></div></div>
+    <p class="not-sanal" id="sanalNot"></p>
+    <div id="raflar"></div>
+    <div class="lejant"><span><i class="s-di"></i>Dijital giriş (DI)</span><span><i class="s-do"></i>Dijital çıkış (coil)</span><span><i class="s-ai"></i>Analog giriş</span><span><i class="s-ao"></i>Analog çıkış / hedef</span><span><i class="s-par"></i>Parametre (PLC belleği)</span></div>
+  </section>
+</main>
+<aside id="detay" role="dialog" aria-label="Kanal ayrıntısı"><button class="kapat" aria-label="Kapat">×</button><div id="detayIc"></div></aside>
+<script src="/ortak.js"></script>
+<script>
+(() => {
+const { $, esc } = M;
+const SIRA = { B: 1, R: 2, O: 3, S: 4 };
+const IKON = {
+  plc: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h4M7 12h4M7 16h4"/><circle cx="16" cy="9" r="1"/><circle cx="16" cy="13" r="1"/></svg>',
+  sw: '<svg viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="8" rx="2"/><path d="M6 12h.01M9 12h.01M12 12h.01M15 12h.01M18 12h.01"/></svg>',
+  pc: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+  bulut: '<svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></svg>',
+  panel: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>',
+};
+const FAN = '<svg class="fan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 3 2 1 4l-3 3M14 12c4 0 7 1 7 4 0 2-2 3-4 1l-3-3M12 14c0 4-1 7-4 7-2 0-3-2-1-4l3-3M10 12c-4 0-7-1-7-4 0-2 2-3 4-1l3 3"/></svg>';
+let secRaf = '', kanalEl = new Map(), sonHam = new Map(), seciliKod = '';
+
+/* ---------- yardımcılar ---------- */
+const sinyaller = () => M.durum.harita.sinyaller;
+const v = k => { const x = M.durum.d[k]; return x && x[2] === 'iyi' ? x[0] : null; };
+const kal = k => { const x = M.durum.d[k]; return x ? x[2] : 'yok'; };
+const uniteler = () => [...new Set(sinyaller().map(s => M.unite(s.kod)).filter(u => u !== 'SYS'))].sort((a, b) => (SIRA[M.sinif(a)] || 9) - (SIRA[M.sinif(b)] || 9) || a.localeCompare(b, 'tr', { numeric: true }));
+const ortalama = l => { const x = l.filter(n => n != null); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; };
+const f1 = (n, d = 1) => n == null ? '—' : n.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+// sinyal türü: PLC kartı açısından
+function tur(s) {
+  if (/-PAR-/.test(s.kod)) return 'par';
+  if (s.alan === 'di' || (s.bit != null && s.alan === 'ir')) return 'di';
+  if (s.alan === 'coil') return 'do';
+  if (s.alan === 'ir') return 'ai';
+  return s.yazma ? 'ao' : 'par';
+}
+const TUR_AD = { di: 'DI', do: 'DO', ai: 'AI', ao: 'AO', par: 'MEM' };
+const TUR_KANAL = { di: 16, do: 16, ai: 8, ao: 8, par: 8 };
+
+/* ---------- ağ hattı ---------- */
+function hatCiz() {
+  const D = M.durum, b = D.baglanti || {}, bulut = D.bulut === true, pd = D.plcDurum || [];
+  const plcOk = b.durum === 'bagli', edgeOk = b.durum !== 'edge-yok';
+  const bulutOk = bulut ? edgeOk : D.bulutBag && D.bulutBag.durum === 'bagli';
+  const dugum = (ikon, ad, alt, d) => `<div class="dugum"><div class="kutu">${IKON[ikon]}<span class="nokta ${d}"></span></div><b>${esc(ad)}</b><small>${alt}</small></div>`;
+  const kablo = (ok, ters) => `<div class="kablo ${ok ? 'akiyor' : 'kopuk'}${ters ? ' ters' : ''}"></div>`;
+  const plcAlt = pd.length ? pd.map(p => `${esc(p.ad)} · ${esc(p.host)}:${p.port}${p.durum === 'bagli' ? ` · ${p.turMs ?? '—'} ms` : ''}`).join('<br>') : esc((D.ayar.plc || {}).host || '');
+  const sayac = v('SYS-IN-HB');
+  $('hat').innerHTML = dugum('plc', (D.ayar.plcler || []).length > 1 ? `${D.ayar.plcler.length} PLC` : 'PLC', `${plcAlt}${sayac != null ? `<br>canlılık ${sayac}` : ''}`, !edgeOk ? '' : plcOk ? 'ok' : b.durum === 'kismen' ? 'warn' : 'bad')
+    + kablo(plcOk && edgeOk) + dugum('sw', 'Switch', 'PLC ağı · Modbus TCP', plcOk && edgeOk ? 'ok' : '')
+    + kablo(plcOk && edgeOk) + dugum('pc', 'Saha bilgisayarı', `${edgeOk ? (D.ayar.yazma ? '<b>yazma açık</b>' : 'salt okunur') : 'bağlantı yok'} · ${M.durum.harita.sinyaller.length} sinyal`, edgeOk ? 'ok' : 'bad')
+    + kablo(bulutOk, true) + dugum('bulut', 'Bulut', bulut ? 'makom-tunel · Railway' : (D.bulutBag && D.bulutBag.adres ? 'bağlı · ' + esc(D.bulutBag.durum) : 'kapalı'), bulutOk ? 'ok' : bulut || (D.bulutBag && D.bulutBag.adres) ? 'bad' : '')
+    + kablo(bulutOk, true) + dugum('panel', 'Paneller', bulut ? `${esc(D.ben.kim)} · ${esc(D.ben.rol)}` : 'yerel panel', 'ok');
+}
+
+/* ---------- tesis kartları ---------- */
+function unitOzet(u) {
+  const c = M.sinif(u), al = (M.durum.alarmlar.aktif || []).filter(a => a.unite === u && !a.raf);
+  const t = k => v(`${u}-${k}`);
+  let ana, birim = '°C', alt = [], problar = [], fan = null;
+  if (c === 'B') { problar = [1, 2, 3, 4, 5, 6, 7, 8].map(i => t(`IN-T${i}`)); ana = ortalama(problar); alt = [`O₂ %${f1(t('IN-O1'))}`, `${f1(t('IN-F1'), 0)} % fan`]; fan = t('IN-S1'); }
+  else if (c === 'R') { problar = [1, 2, 3, 4].map(i => t(`IN-T${i}`)); ana = ortalama(problar); alt = [`hava ${f1(t('IN-T5'))}`, `O₂ %${f1(t('IN-O1'))}`, `NH₃ ${f1(t('IN-N1'), 0)}`]; fan = t('IN-S1-A') || t('IN-S1-B'); }
+  else if (c === 'O') { ana = t('IN-T1'); problar = [2, 3, 4, 5, 6].map(i => t(`IN-T${i}`)); alt = [`%${f1(t('IN-RH1'), 0)} nem`, `${f1(t('IN-C1'), 0)} ppm`]; fan = t('IN-S1'); }
+  else { ana = t('IN-T1'); alt = [`%${f1(t('IN-RH1'), 0)} nem`]; }
+  const okunuyor = M.durum.harita.sinyaller.some(s => s.kod.startsWith(u + '-') && kal(s.kod) === 'iyi');
+  const durum = !okunuyor ? 'd-off' : al.some(a => a.oncelik === 'kritik' || a.oncelik === 'yuksek') ? 'd-bad' : al.length ? 'd-warn' : 'd-ok';
+  return { ana, birim, alt, problar, fan, al, durum, p: (M.durum.programlar || {})[u] };
+}
+function tesisCiz() {
+  const us = uniteler(), sinif = {};
+  for (const u of us) (sinif[M.sinif(u)] ||= []).push(u);
+  let h = '';
+  for (const [c, l] of Object.entries(sinif)) {
+    h += `<div class="sinif"><h3>${esc(M.SINIF_ADI[c] || c)}</h3><div class="kartlar">${l.map(u => `<div class="uk" data-u="${esc(u)}" tabindex="0" role="button" aria-label="${esc(u)}"></div>`).join('')}</div></div>`;
+  }
+  $('tesis').innerHTML = h;
+  $('tesis').querySelectorAll('.uk').forEach(k => {
+    const ac = () => { secRaf = k.dataset.u; rafSecimCiz(); rafCiz(); document.querySelector('.raf-kap').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    k.onclick = ac; k.onkeydown = e => { if (e.key === 'Enter') ac(); };
+    k.ondblclick = () => { location.href = '/ayarlar#' + k.dataset.u; };
+  });
+  tesisGuncelle();
+}
+function tesisGuncelle() {
+  let say = { ok: 0, warn: 0, bad: 0, off: 0 };
+  document.querySelectorAll('#tesis .uk').forEach(k => {
+    const u = k.dataset.u, o = unitOzet(u);
+    say[o.durum.slice(2)]++;
+    k.className = `uk ${o.durum}${u === secRaf ? ' secili' : ''}`;
+    const pr = o.problar.filter(x => x != null), lo = Math.min(...pr), hi = Math.max(...pr), mn = lo - 1, mx = Math.max(hi, lo + 2);
+    // sıcaklık rengi: sınıfın olağan aralığında maviden kırmızıya
+    const ARALIK = { B: [40, 85], R: [20, 65], O: [14, 30], S: [0, 8] }[M.sinif(u)] || [0, 100];
+    const renk = x => `hsl(${Math.round(210 - 210 * Math.max(0, Math.min(1, (x - ARALIK[0]) / (ARALIK[1] - ARALIK[0]))))} 75% 52%)`;
+    const p = o.p, oran = p && p.adimSaat > 0 ? Math.min(1, p.gecenMs / (p.adimSaat * 3600000)) : null;
+    k.innerHTML = `<div class="bas"><b>${esc(u)}</b><span>${o.fan != null ? `<span style="color:${o.fan ? 'var(--ok)' : 'var(--mut)'}">${FAN.replace('class="fan"', `class="fan${o.fan ? ' doner' : ''}"`)}</span>` : ''}${o.al.length ? ` <span class="etiket o-${M.ONCELIK(o.al[0].oncelik)}">${o.al.length}</span>` : ''}</span></div>
+      <div class="buyuk">${f1(o.ana)}<small>${o.birim}</small></div>
+      <div class="alt">${o.alt.map(esc).join('<span>·</span>')}</div>
+      ${o.problar.length > 1 ? `<div class="prob" title="Problar">${o.problar.map(x => `<i title="${x == null ? 'okunamıyor' : f1(x) + ' °C'}" style="height:${x == null ? 18 : 5 + 13 * (x - mn) / (mx - mn)}px;background:${x == null ? 'repeating-linear-gradient(45deg,var(--crit) 0 3px,#fff 3px 5px)' : renk(x)}"></i>`).join('')}</div>` : ''}
+      ${p && p.durum !== 'bitti' ? `<div class="prog">${p.durum === 'duraklatildi' ? '❚❚' : p.donmus ? '⏸' : '▶'} ${esc(p.adimAd || '')} · ${p.adim + 1}/${p.adimSayisi}</div>${oran != null ? `<div class="cubuk"><i style="width:${(oran * 100).toFixed(1)}%"></i></div>` : ''}` : '<div class="prog" style="color:var(--mut)">program yok</div>'}`;
+  });
+  $('tesisOzet').textContent = `${say.ok} normal · ${say.warn + say.bad} alarmlı${say.off ? ` · ${say.off} okunmuyor` : ''} · kartlara tıklayın: rafta o ünitenin kanalları; çift tıklayın: ayarlar`;
+}
+
+/* ---------- PLC rafı ---------- */
+// Kart/kanal sütunu doluysa (ör. "AI-03/4", "DI2.7") gerçek kart düzeni; değilse üniteye göre sanal kartlar
+function kartAyir(s) { const m = String(s.kart || '').trim().match(/^(.+?)[\s/:.\-](\d{1,3})$/); return m ? { kart: m[1].trim(), kanal: +m[2] } : null; }
+function rafVerisi() {
+  const S = sinyaller(), gercek = S.filter(s => kartAyir(s)).length > S.length * 0.3;
+  const plcler = (M.durum.ayar.plcler && M.durum.ayar.plcler.length ? M.durum.ayar.plcler : [{ ad: 'ana' }]).map(p => p.ad);
+  if (gercek) {
+    const raflar = plcler.map(ad => {
+      const kartlar = new Map();
+      for (const s of S.filter(x => (x.plc || plcler[0]) === ad)) { const k = kartAyir(s); if (!k) continue; if (!kartlar.has(k.kart)) kartlar.set(k.kart, []); kartlar.get(k.kart).push({ s, kanal: k.kanal }); }
+      return { ad, moduller: [...kartlar].sort((a, b) => a[0].localeCompare(b[0], 'tr', { numeric: true })).map(([kart, l]) => ({ ad: kart, tur: tur(l[0].s), kanallar: l.sort((a, b) => a.kanal - b.kanal) })) };
+    });
+    return { gercek, raflar };
+  }
+  // sanal: seçili ünite (yoksa sistem) için tür tür kartlar
+  const u = secRaf || 'SYS', l = S.filter(s => M.unite(s.kod) === u);
+  const moduller = [];
+  for (const t of ['di', 'do', 'ai', 'ao', 'par']) {
+    const x = l.filter(s => tur(s) === t), n = TUR_KANAL[t];
+    for (let i = 0; i < x.length; i += n) moduller.push({ ad: `${TUR_AD[t]}${x.length > n ? ' ' + (i / n + 1) : ''}`, tur: t, kanallar: x.slice(i, i + n).map((s, j) => ({ s, kanal: j })) });
+  }
+  return { gercek, raflar: [{ ad: u === 'SYS' ? 'Sistem' : u, moduller }] };
+}
+function rafSecimCiz() {
+  const us = ['SYS', ...uniteler()];
+  if (!secRaf) secRaf = us[1] || 'SYS';
+  $('rafSecim').innerHTML = us.map(u => `<button class="cip${u === secRaf ? ' secili' : ''}" data-u="${esc(u)}">${u === 'SYS' ? 'Sistem' : esc(u)}</button>`).join('');
+  $('rafSecim').querySelectorAll('.cip').forEach(b => b.onclick = () => { secRaf = b.dataset.u; rafSecimCiz(); rafCiz(); tesisGuncelle(); });
+}
+function rafCiz() {
+  const R = rafVerisi(), D = M.durum;
+  $('rafSecim').style.display = R.gercek ? 'none' : '';
+  $('sanalNot').textContent = R.gercek ? 'Kartlar haritadaki kart_kanal sütunundan dizildi.' : 'Kart/kanal bilgisi henüz haritada yok: sinyaller seçili ünite için türlerine göre sanal kartlara dizildi. PLC ekibinin kart listesi kart_kanal sütununa girilince raf gerçek kart düzenini gösterir.';
+  $('rafBaslik').textContent = R.gercek ? 'PLC rafı' : `PLC rafı · ${secRaf === 'SYS' ? 'sistem' : secRaf}`;
+  kanalEl = new Map();
+  $('raflar').innerHTML = R.raflar.map((r, ri) => {
+    const pd = (D.plcDurum || []).find(p => p.ad === r.ad) || (D.plcDurum || [])[0] || {};
+    const pcfg = (D.ayar.plcler || []).find(p => p.ad === r.ad) || D.ayar.plc || {};
+    const cpu = `<div class="mod cpu"><div class="serit s-cpu"></div><div class="etk">CPU<span>${esc(r.ad)}</span></div><div class="model">${esc(pcfg.host || '')}:${pcfg.port || ''} · birim ${pcfg.birim_no ?? ''}</div>
+      <div class="ledler"><span class="led" id="cpuRun${ri}"></span>RUN<span class="led" id="cpuErr${ri}"></span>ERR<span class="led" id="cpuCom${ri}"></span>COM<span class="led" id="cpuRem${ri}"></span>REMOTE</div>
+      <div class="ekran" id="cpuEkran${ri}">—</div>
+      <div class="port"><span class="rj45" id="cpuPort${ri}"><i></i><i></i></span>ETH · Modbus TCP</div><div class="klemens">${'<i></i>'.repeat(6)}</div></div>`;
+    const mods = r.moduller.map(m => `<div class="mod${m.tur === 'ai' || m.tur === 'ao' || m.tur === 'par' ? ' genis' : ''}"><div class="serit s-${m.tur}"></div><div class="etk">${esc(m.ad)}<span>${m.kanallar.length} kn</span></div>
+      <div class="klemens">${'<i></i>'.repeat(Math.min(10, Math.max(4, m.kanallar.length)))}</div>
+      <div class="kanallar">${m.kanallar.map(({ s, kanal }) => `<div class="kn" data-k="${esc(s.kod)}" title="${esc(s.kod)} · ${esc(s.aciklama)}"><span class="no">${kanal}</span>${m.tur === 'di' || m.tur === 'do' ? `<span class="led${m.tur === 'do' ? ' do' : ''}"></span><span class="ad">${esc(kisa(s))}</span>` : `<span class="led"></span><span class="ad">${esc(kisa(s))}</span><span class="bar"><i></i></span><span class="deg">—</span>`}</div>`).join('')}</div></div>`).join('');
+    const psu = `<div class="mod psu"><div class="serit" style="background:#e04f4f"></div><div class="etk">PS</div><div class="volt">24 V</div><small>DC · güç</small><div class="ledler" style="display:flex;gap:6px;align-items:center;font-size:10.5px"><span class="led" id="psu${ri}"></span>DC OK</div><div class="klemens">${'<i></i>'.repeat(4)}</div></div>`;
+    return `<div class="ray"><span class="ray-ad">${esc(R.gercek ? `PLC ${r.ad}` : r.ad)}</span>${psu}${cpu}${mods}</div>`;
+  }).join('') || '<p>Haritada sinyal yok.</p>';
+  $('raflar').querySelectorAll('.kn').forEach(el => { kanalEl.set(el.dataset.k, el); el.onclick = () => detayAc(el.dataset.k); });
+  $('rafAlt').textContent = `${R.raflar.reduce((n, r) => n + r.moduller.length, 0)} kart · ${kanalEl.size} kanal`;
+  rafGuncelle(true);
+}
+function kisa(s) { return s.kod.split('-').slice(1).join('-').replace(/^(IN|OUT|PAR)-/, ''); }
+function rafGuncelle(ilk) {
+  const D = M.durum;
+  for (const [k, el] of kanalEl) {
+    const s = M.sinyal(k), x = D.d[k]; if (!s) continue;
+    const q = x ? x[2] : 'yok', deger = x ? x[0] : null, ham = x ? x[1] : null;
+    const led = el.querySelector('.led');
+    if (s.tip === 'bool') { led.className = `led${el.querySelector('.led.do') ? ' do' : ''}${q !== 'iyi' && q !== 'yok' ? ' bad' : deger ? ' on' : ''}`; }
+    else {
+      led.className = `led${q === 'iyi' ? ' on' : q === 'yok' ? '' : ' bad'}`;
+      el.classList.toggle('kotu', q !== 'iyi');
+      el.querySelector('.deg').textContent = q === 'iyi' ? M.fmt(deger, s, true) : q === 'gecersiz' ? 'GEÇ' : q === 'yok' ? '—' : 'ERR';
+      const mn = s.min ?? 0, mx = s.max ?? (/°C/.test(s.birim) ? 100 : /%/.test(s.birim) ? 100 : Math.max(1, Math.abs(deger || 1) * 1.5));
+      el.querySelector('.bar i').style.width = q === 'iyi' ? Math.max(2, Math.min(100, (deger - mn) / (mx - mn) * 100)) + '%' : '0';
+    }
+    if (!ilk && sonHam.has(k) && sonHam.get(k) !== ham) { el.classList.remove('flas'); void el.offsetWidth; el.classList.add('flas'); }
+    sonHam.set(k, ham);
+  }
+  // CPU ledleri
+  const pd = D.plcDurum || [];
+  document.querySelectorAll('[id^=cpuRun]').forEach((e, i) => {
+    const p = pd[i] || pd[0] || {}, ok = p.durum === 'bagli', hb = v('SYS-IN-HB'), safe = v('SYS-IN-SAFE'), rem = v('SYS-IN-REMOTE');
+    e.className = `led${ok && hb != null ? ' on' : ''}`;
+    $(`cpuErr${i}`).className = `led${!ok && D.baglanti.durum !== 'bekliyor' ? ' bad' : v('SYS-IN-ESTOP') ? ' bad' : ''}`;
+    $(`cpuCom${i}`).className = `led${ok ? ' on' : ''}`;
+    $(`cpuRem${i}`).className = `led${rem ? ' on' : safe && D.ayar.yazma ? ' warn' : ''}`;
+    $(`cpuPort${i}`).className = `rj45${ok ? ' link akt' : ''}`;
+    if ($(`psu${i}`)) $(`psu${i}`).className = `led${ok ? ' on' : ''}`;
+    $(`cpuEkran${i}`).innerHTML = ok ? `HB ${hb ?? '—'}<br>${p.turMs ?? '—'} ms · ${M.durum.harita.istek} istek<br>${safe ? 'GÜVENLİ MOD' : rem ? 'UZAKTAN' : 'YEREL PROG.'}` : `<span style="color:#ff8a8a">${esc(p.durum === 'edge-yok' || D.baglanti.durum === 'edge-yok' ? 'SAHA PC YOK' : 'BAĞLANTI YOK')}</span>`;
+  });
+  if (seciliKod) detayAc(seciliKod, true);
+}
+
+/* ---------- kanal ayrıntısı ---------- */
+const KAL = { iyi: 'İyi', gecersiz: 'Geçersiz (−32768)', 'adres-yok': 'PLC adresi reddetti', okunamadi: 'Okunamadı', 'baglanti-yok': 'Bağlantı yok', 'plc-yok': 'PLC tanımsız', yok: 'Henüz okunmadı' };
+function detayAc(k, yenile) {
+  const s = M.sinyal(k), x = M.durum.d[k]; if (!s) return;
+  seciliKod = k;
+  const q = x ? x[2] : 'yok';
+  $('detayIc').innerHTML = `<h3>${esc(s.kod)}</h3><div style="color:var(--mut);font-size:12.5px">${esc(s.aciklama)}</div>
+    <div class="buyuk">${q === 'iyi' ? M.fmt(x[0], s) : '—'}</div>
+    <dl><dt>Kalite</dt><dd>${KAL[q] || esc(q)}</dd><dt>Ham</dt><dd>${x && x[1] != null ? esc(x[1]) : '—'}</dd><dt>Adres</dt><dd>${esc({ coil: 'Coil', di: 'DI', ir: 'IR', hr: 'HR' }[s.alan])} ${esc(s.adres)} · ${esc(s.tip)}${s.olcek !== 1 ? ` · ×${esc(s.olcek)}` : ''}</dd>
+    <dt>Kart / kanal</dt><dd>${esc(s.kart || '— (henüz yok)')}</dd><dt>PLC</dt><dd>${esc(s.plc || '')}</dd>${s.yazma ? `<dt>Yazma</dt><dd>${s.yazma === 'evet' ? `evet · ${s.min ?? ''}–${s.max ?? ''} ${esc(s.birim)}` : 'yalnız servis'}</dd>` : ''}
+    <dt>Son değişim</dt><dd>${x && x[3] ? M.saat(x[3]) : '—'}</dd>${x && x[4] ? `<dt>Hata</dt><dd style="color:var(--crit)">${esc(x[4])}</dd>` : ''}</dl>
+    <p style="margin:10px 0 0;font-size:12.5px"><a href="/sinyaller">Sinyaller</a> · <a href="/ayarlar#${esc(M.unite(s.kod))}">${esc(M.unite(s.kod))} ayarları</a></p>`;
+  if (!yenile) $('detay').classList.add('acik');
+}
+document.querySelector('#detay .kapat').onclick = () => { $('detay').classList.remove('acik'); seciliKod = ''; };
+
+let kurulu = false;
+M.basla({
+  kur() { hatCiz(); tesisCiz(); rafSecimCiz(); rafCiz(); kurulu = true; },
+  degerler() { if (!kurulu) return; hatCiz(); tesisGuncelle(); rafGuncelle(); },
+  alarmlar() { if (kurulu) tesisGuncelle(); },
+});
+})();
+</script>
+</body>
+</html>

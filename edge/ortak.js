@@ -2,7 +2,7 @@
 // Aynı sayfalar sahadaki bilgisayarda (servis.js, giriş yok) ve bulutta (server.js, girişli) çalışır.
 'use strict';
 (() => {
-const SAYFALAR = [['/sinyaller', 'Sinyaller'], ['/ayarlar', 'Ayarlar ve reçeteler'], ['/alarmlar', 'Alarmlar'], ['/baglanti', 'Bağlantı ve harita']];
+const SAYFALAR = [['/tesis', 'Genel bakış'], ['/sinyaller', 'Sinyaller'], ['/ayarlar', 'Ayarlar ve reçeteler'], ['/alarmlar', 'Alarmlar'], ['/baglanti', 'Bağlantı ve harita']];
 const ROL = { izleyici: 1, operator: 2, yonetici: 3 };
 const ROL_ADI = { izleyici: 'izleyici', operator: 'operatör', yonetici: 'yönetici' };
 const M = window.M = { durum: null, dinle: {} };

@@ -24,7 +24,7 @@ const pages = {};
 for (const f of fs.readdirSync(DOCS)) if (f.endsWith('.html')) pages['/' + f] = fs.readFileSync(path.join(DOCS, f));
 pages['/'] = pages['/index.html'];
 // canlı sayfalar: yalnız giriş yapmış kullanıcıya
-const CANLI_SAYFA = { '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html' };
+const CANLI_SAYFA = { '/tesis': 'tesis.html', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html' };
 const liveP = {};
 for (const [u, f] of Object.entries(CANLI_SAYFA)) liveP[u] = fs.readFileSync(path.join(EDGE, f));
 const assets = { '/ortak.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'ortak.js'))], '/ortak.css': ['text/css; charset=utf-8', fs.readFileSync(path.join(EDGE, 'ortak.css'))] };
@@ -218,7 +218,7 @@ input{font:inherit;padding:10px 12px;border:1px solid #cfd5e2;border-radius:8px}
 ${TEK_SIFRE ? '' : '<input id="k" autocomplete="username" placeholder="Kullanıcı adı" required autofocus autocapitalize="none">'}
 <input type="password" id="s" autocomplete="current-password" placeholder="Şifre" required${TEK_SIFRE ? ' autofocus' : ''}><button>Giriş</button><span id="m" role="status"></span></form>
 <script>document.getElementById('f').onsubmit=async e=>{e.preventDefault();const k=document.getElementById('k');const r=await fetch('/api/giris',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kullanici:k?k.value:'panel',sifre:document.getElementById('s').value})});
-if(r.ok){const n=new URLSearchParams(location.search).get('sonra')||'/sinyaller';location.href=/^\\/[a-z0-9.\\-]*$/i.test(n)?n:'/sinyaller';}else document.getElementById('m').textContent=(await r.json()).hata;};</script></body></html>`;
+if(r.ok){const n=new URLSearchParams(location.search).get('sonra')||'/tesis';location.href=/^\\/[a-z0-9.\\-]*$/i.test(n)?n:'/tesis';}else document.getElementById('m').textContent=(await r.json()).hata;};</script></body></html>`;
 
 http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];

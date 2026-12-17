@@ -910,7 +910,7 @@ function tamDurum() {
 
 /* ---------- HTTP: paneller, sayfalar, API ---------- */
 const TIPLER = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.json': 'application/json', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
-const SAYFALAR = { '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html', '/ortak.js': 'ortak.js', '/ortak.css': 'ortak.css' };
+const SAYFALAR = { '/tesis': 'tesis.html', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html', '/ortak.js': 'ortak.js', '/ortak.css': 'ortak.css' };
 function dosyaGonder(res, dosya) {
   fs.readFile(dosya, (e, buf) => {
     if (e) { res.writeHead(404); return res.end('Bulunamadı'); }
