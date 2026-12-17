@@ -1,0 +1,37 @@
+# MAKOM alarm kuralları. Bir kural kod desenine uyan her sinyal için ayrı alarm üretir (* herhangi, ? tek karakter, [1-4] aralık).
+# Tür: ust, alt, esit, kalite (sensör okunamıyor), donuk (eşik saniye değişmiyor), sapma (referanstan uzaklık), baglanti (PLC).
+# yayilim: bir ünitede desene uyan sinyallerin en büyüğü − en küçüğü; ust-sapma / alt-sapma: referansın üstü / altı. @adim_saat: ünitedeki programın adımında geçen saat.
+# Gecikme: koşul bu kadar saniye sürmeden alarm gelmez. Bırakma: koşul bu kadar saniye kalkmış olmadan alarm kapanmaz. Histerezis: eşikten bu kadar geri dönmeli.
+# Koşul: "{u}-OUT-S1=1 & SYS-IN-REMOTE=1" gibi; {u} ünite (B1, O03). @yazma=1 yalnız yazma açıkken. Öncelik: kritik, yuksek, orta, dusuk.
+# Eşikler başlangıç değeridir; MAKOM ile gözden geçirilir. Bu dosya kaydedilince servis kuralları yeniden yükler.
+kural;kod;tur;esik;histerezis;gecikme_s;birakma_s;oncelik;mesaj;yapilacak;kosul;referans;etkin
+PLC-BAGLANTI;*;baglanti;;;10;0;kritik;PLC {kod} ile bağlantı yok;"Ağ kablosu, switch ve PLC beslemesini kontrol edin; PLC kendi programıyla çalışmaya devam eder";;
+PLC-SAYAC-DONDU;SYS-IN-HB;donuk;10;;0;0;kritik;PLC canlılık sayacı {esik} s'dir değişmiyor: PLC programı durmuş olabilir;"PLC ekibini arayın; panodaki PLC durum ışıklarına bakın";;
+ACIL-STOP;SYS-IN-ESTOP;esit;1;;0;0;kritik;Acil stop basılı;"Acil stop nedenini bulun; güvenli olunca sahada kurtarın";;
+GUVENLI-MOD;SYS-IN-SAFE;esit;1;;15;0;yuksek;PLC güvenli modda: bilgisayarın hedeflerini uygulamıyor;"Sinyaller ekranından uzaktan kontrol isteyin; watchdog sayacını kontrol edin";@yazma=1;
+PROB-ARIZA;*-IN-T?;kalite;;;30;0;yuksek;{unite}: {aciklama} okunamıyor ({deger});"Prob kablosu ve bağlantısını kontrol edin; ortalama bu prob olmadan hesaplanır";;
+SENSOR-ARIZA;*-IN-[ORCNPQ]*;kalite;;;60;0;orta;{unite}: {aciklama} okunamıyor ({deger});Sensörü ve kablosunu kontrol edin;;
+SURUCU-ARIZA;*-IN-FLT*;esit;1;;0;0;kritik;{unite}: {aciklama};"Sürücü panosundaki hata kodunu okuyun; fanı sahada sıfırlayın";;
+PANO-MANUEL;*-IN-AUTO;esit;0;;120;0;dusuk;"{unite}: pano anahtarı Manuel konumda; PLC bu üniteyi yönetmiyor";İş bittiyse anahtarı Otomatik konuma alın;;
+FAN-CALISMIYOR;B?-IN-S1;esit;0;;30;0;yuksek;{unite}: fan çalıştır isteği var ama fan çalışmıyor;Sürücüyü, kontaktörü ve pano anahtarını kontrol edin;{u}-OUT-S1=1 & SYS-IN-REMOTE=1;
+TUNEL-FAN-A;R?-IN-S1-A;esit;0;;30;0;kritik;{unite}: fan A çalıştır isteği var ama çalışmıyor;Pastörizasyonda fan durması kompostu bozar: sürücüyü hemen kontrol edin;{u}-OUT-S1-A=1 & SYS-IN-REMOTE=1;
+TUNEL-FAN-B;R?-IN-S1-B;esit;0;;30;0;kritik;{unite}: fan B çalıştır isteği var ama çalışmıyor;Sürücüyü hemen kontrol edin;{u}-OUT-S1-B=1 & SYS-IN-REMOTE=1;
+ODA-FAN;O??-IN-S1;esit;0;;60;0;yuksek;{unite}: fan çalıştır isteği var ama çalışmıyor;Sürücüyü ve pano anahtarını kontrol edin;{u}-OUT-S1=1 & SYS-IN-REMOTE=1;
+BUNKER-SICAK;B?-IN-T?;ust;85;2;300;0;yuksek;{unite}: {aciklama} {deger} °C (üst sınır {esik});Fan çevrimini ve O₂ değerini kontrol edin;;
+BUNKER-SOGUK;B?-IN-T?;alt;45;2;1800;0;orta;{unite}: {aciklama} {deger} °C (alt sınır {esik});Kompost reçetesini ve nemi kontrol edin;{u}-PAR-MOD=1 & @adim_saat>=12;
+BUNKER-O2;B?-IN-O1;alt;5;1;1800;0;orta;{unite}: O₂ %{deger} (en az %{esik});"Fan çevrimini uzatın; spigot hatlarını kontrol edin";{u}-PAR-MOD=1;
+TUNEL-ASIRI-SICAK;R?-IN-T[1-4];ust;64;1;300;0;kritik;"{unite}: kompost {deger} °C (en çok {esik}); faydalı mikroorganizmalar zarar görür";"Taze hava ve soğutmayı artırın; reçeteyi kontrol edin";;
+TUNEL-SAPMA;R?-IN-T1;sapma;4;1;1800;300;orta;{unite}: kompost {deger} °C, hedef {ref} °C;Hava sıcaklığı sınırlarını ve taze hava oranını kontrol edin;;{u}-PAR-T-KOMPOST
+TUNEL-PROB-FARKI;R?-IN-T[1-4];yayilim;4;1;1800;0;orta;{unite}: kompost probları arasında {deger} °C fark;Düzensiz hava akışı veya sıkışma: dolumu ve hava kanallarını kontrol edin;;
+TUNEL-O2;R?-IN-O1;alt;8;1;600;0;yuksek;{unite}: O₂ %{deger} (en az %{esik});Taze hava oranını artırın;;
+TUNEL-NH3-SOGUTMA;R?-IN-N1;ust;10;2;900;0;yuksek;"{unite}: soğutmada NH₃ {deger} ppm; tohumlamaya hazır değil";"Kondisyonu uzatın; NH₃ 5–8 ppm altına inmeden tohumlamayın";{u}-PAR-ETAP=5;
+TUNEL-FAZ3-SICAK;R?-IN-T[1-4];ust;27;0.5;600;0;yuksek;{unite}: misel gelişiminde kompost {deger} °C;Taze hava ve soğutmayı artırın;{u}-PAR-ETAP=6;
+TUNEL-FAZ3-KRITIK;R?-IN-T[1-4];ust;29;0.5;600;0;kritik;{unite}: misel gelişiminde kompost {deger} °C: misel zarar görür;Hemen soğutun;{u}-PAR-ETAP=6;
+ODA-KOMPOST-SICAK;O??-IN-T[2-6];ust;28;0.5;600;0;yuksek;{unite}: {aciklama} {deger} °C;Hava sıcaklığını düşürün, taze havayı artırın;;
+ODA-KOMPOST-KRITIK;O??-IN-T[2-6];ust;30;0.5;600;0;kritik;{unite}: {aciklama} {deger} °C: misel zarar görür;Hemen soğutun;;
+ODA-HAVA-SAPMA;O??-IN-T1;sapma;2;0.5;1800;300;orta;{unite}: hava {deger} °C, hedef {ref} °C;Isıtma/soğutma vanalarını ve damperleri kontrol edin;;{u}-PAR-HAVA-T
+ODA-NEM-SAPMA;O??-IN-RH1;sapma;6;1;1800;300;orta;{unite}: nem %{deger}, hedef %{ref};Nemlendirme ve taze hava oranını kontrol edin;;{u}-PAR-RH
+ODA-CO2-YUKSEK;O??-IN-C1;ust-sapma;400;100;1800;300;orta;{unite}: CO₂ {deger} ppm, hedef {ref} ppm;Taze hava damperini kontrol edin;{u}-PAR-ETAP>=2;{u}-PAR-CO2
+ODA-CO2-COK;O??-IN-C1;ust;15000;500;300;0;yuksek;{unite}: CO₂ {deger} ppm (en çok {esik});Odaya girmeden önce havalandırın;;
+DEPO-SICAK;S?-IN-T1;ust;6;0.5;1800;0;yuksek;Soğuk depo {deger} °C (en çok {esik} °C): ürün kalitesi düşer;Soğutma grubunu ve kapıyı kontrol edin (yükleme sırasında kısa yükselme normaldir);;
+DEPO-DONMA;S?-IN-T1;alt;-0.5;0.5;900;0;yuksek;Soğuk depo {deger} °C: donma riski;Termostat ayarını kontrol edin;;

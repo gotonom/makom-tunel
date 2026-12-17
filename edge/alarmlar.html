@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MAKOM · Alarmlar</title>
+<link rel="stylesheet" href="/ortak.css">
+<style>
+tr.a-aktif.onaysiz td:first-child{box-shadow:inset 4px 0 0 var(--crit)}
+tr.a-aktif.onaysiz.o-y td:first-child{box-shadow:inset 4px 0 0 #e06a00}
+tr.a-dondu td{color:var(--mut)}
+tr.a-raf td{color:var(--mut);background:#fafbfd}
+@keyframes yan{50%{background:#fff1f1}}
+tr.a-aktif.onaysiz.kritik td{animation:yan 2s infinite}
+.yap{font-size:12.5px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header class="ust"></header>
+<main class="sayfa">
+  <div id="sel"></div>
+  <div class="kart"><h2>Etkin alarmlar <small id="aOzet"></small><span style="flex:1"></span><button class="btn kucuk" id="hepsiOnay">Görülenlerin hepsini onayla</button></h2>
+    <table class="t"><thead><tr><th>Öncelik</th><th>Ünite</th><th>Alarm</th><th class="num">Değer</th><th>Geldi</th><th>Durum</th><th></th></tr></thead><tbody id="aTb"></tbody></table>
+    <p class="ipucu">Onaylamak alarmı susturmaz, yalnız "gördüm" demektir; koşul sürdükçe alarm listede kalır. Koşul kalkan ama onaylanmamış alarm "düzeldi · onay bekliyor" olarak listede kalır. Rafa kaldırma bilinen bir arızayı belirli süre gizler (en çok 24 saat).</p></div>
+  <div class="kart"><h2>Ünite blokajı <small>boş bunker, temizlikteki oda: o ünitenin alarmları değerlendirilmez; en çok 72 saat, ünitede program başlayınca kendiliğinden kalkar</small></h2>
+    <div id="bloklar"></div>
+    <div class="satir" style="margin-top:8px" id="blokEkle"><select id="bUnite"></select><input id="bNeden" placeholder="Neden (ör. bunker boş)" style="width:260px"><select id="bSaat"><option value="8">8 saat</option><option value="24" selected>24 saat</option><option value="72">72 saat</option></select><button class="btn ghost" id="bBtn">Blokla</button></div></div>
+  <div class="kart"><h2>Alarm geçmişi <small>son 200 olay; tamamı saha bilgisayarında kayit/alarmlar-AY.jsonl</small><span style="flex:1"></span><input type="search" id="gAra" placeholder="Ara (ünite, mesaj, kişi)"></h2>
+    <div style="max-height:480px;overflow:auto"><table class="t"><thead><tr><th>Zaman</th><th>Olay</th><th>Öncelik</th><th>Mesaj</th><th>Kim</th></tr></thead><tbody id="gTb"></tbody></table></div></div>
+  <div class="kart"><h2>Alarm kuralları <small id="kOzet"></small><span style="flex:1"></span><button class="btn ghost kucuk" id="kIndir">CSV indir</button><button class="btn kucuk" id="kDuzenle">Kuralları düzenle</button></h2>
+    <div id="kHata"></div>
+    <div style="max-height:420px;overflow:auto"><table class="t"><thead><tr><th>Kural</th><th>Sinyal deseni</th><th>Tür</th><th class="num">Eşik</th><th class="num">Gecikme</th><th>Öncelik</th><th>Koşul / referans</th><th>Mesaj</th></tr></thead><tbody id="kTb"></tbody></table></div>
+    <p class="ipucu">Kurallar saha bilgisayarındaki alarm-kurallari.csv dosyasındadır; Excel'de de düzenlenebilir. Eşikler başlangıç değeridir, MAKOM'un proses değerleriyle gözden geçirilmelidir.</p></div>
+</main>
+<script src="/ortak.js"></script>
+<script>
+(() => {
+const { $, esc } = M;
+const ONC = { kritik: 'Kritik', yuksek: 'Yüksek', orta: 'Orta', dusuk: 'Düşük' };
+const OLAY = { geldi: ['Geldi', 'e-bad'], gitti: ['Kalktı', 'e-ok'], onay: ['Onaylandı', 'e-navy'], raf: ['Rafa kaldırıldı', 'e-warn'], raftan: ['Raftan indi', 'e-warn'], kaldirildi: ['Kaldırıldı', 'e-mut'], blok: ['Blokaj', 'e-warn'], 'blok-kalkti': ['Blokaj kalktı', 'e-mut'] };
+const KAL = { gecersiz: 'geçersiz', 'adres-yok': 'adres yok', okunamadi: 'okunamadı', baglanamadi: 'bağlanamadı', koptu: 'koptu' };
+const TUR = { ust: 'üst sınır', alt: 'alt sınır', esit: 'eşit', kalite: 'sensör okunamıyor', donuk: 'değişmiyor (s)', sapma: 'hedeften sapma', 'ust-sapma': 'hedefin üstünde', 'alt-sapma': 'hedefin altında', yayilim: 'prob farkı', baglanti: 'PLC bağlantısı' };
+const sinyal = k => M.sinyal(k);
+
+function aktifCiz() {
+  const A = M.durum.alarmlar, l = A.aktif || [], op = M.rol('operator');
+  $('sel').innerHTML = A.sel ? '<div class="bant bad" style="border-radius:10px;margin-bottom:12px">Alarm seli: son 10 dakikada 10\'dan fazla alarm geldi. Çoğu zaman tek bir kök neden (bağlantı, besleme, tek arıza) birçok alarm doğurur; en eski kritik alarmdan başlayın.</div>' : '';
+  const aktifN = l.filter(a => a.durum === 'aktif' && !a.raf).length, onaysiz = l.filter(a => !a.onay && !a.raf).length, raf = l.filter(a => a.raf).length;
+  $('aOzet').textContent = `${aktifN} etkin · ${onaysiz} onaysız${raf ? ` · ${raf} rafta` : ''}`;
+  $('hepsiOnay').disabled = !op || !onaysiz;
+  $('aTb').innerHTML = l.length ? l.map(a => {
+    const s = sinyal(a.kod), sinif = `${a.raf ? 'a-raf' : a.durum === 'aktif' ? 'a-aktif' : 'a-dondu'}${a.onay ? '' : ' onaysiz'} ${a.oncelik === 'kritik' ? 'kritik' : 'o-y'}`;
+    const durum = a.raf ? `<span class="etiket e-warn" title="${esc(a.raf.neden)} · ${esc(a.raf.kim)}">rafta · ${M.saat(a.raf.kadar)}'e kadar</span>`
+      : `${a.durum === 'aktif' ? '<span class="etiket e-bad">etkin</span>' : '<span class="etiket e-ok">düzeldi · onay bekliyor</span>'} ${a.onay ? `<span class="etiket e-navy" title="${M.tarih(a.onay.t)}">onay: ${esc(a.onay.kim)}</span>` : '<span class="etiket e-mut">onaysız</span>'}`;
+    const btn = a.id.startsWith('BULUT:') || !op ? '' : `${a.onay ? '' : `<button class="btn kucuk" data-o="${esc(a.id)}">Onayla</button>`} ${a.raf ? `<button class="btn ghost kucuk" data-rd="${esc(a.id)}">Raftan indir</button>` : `<button class="btn ghost kucuk" data-r="${esc(a.id)}">Rafa kaldır</button>`}`;
+    return `<tr class="${sinif}"><td><span class="etiket o-${M.ONCELIK(a.oncelik)}">${ONC[a.oncelik] || esc(a.oncelik)}</span></td><td>${esc(a.unite)}</td><td>${esc(a.mesaj)}${a.yapilacak ? `<div class="yap">→ ${esc(a.yapilacak)}</div>` : ''}${a.tekrar ? `<div class="yap">${+a.tekrar}. kez geldi</div>` : ''}</td>
+      <td class="num">${typeof a.deger === 'number' ? M.fmt(a.deger, s) : esc(KAL[a.deger] || a.deger || '')}</td><td style="white-space:nowrap">${M.tarih(a.geldi)}${a.gitti ? `<div class="yap">kalktı ${M.saat(a.gitti)}</div>` : ''}</td><td>${durum}</td><td style="white-space:nowrap">${btn}</td></tr>`;
+  }).join('') : '<tr><td colspan="7" class="yok">Etkin alarm yok.</td></tr>';
+  $('aTb').querySelectorAll('[data-o]').forEach(b => b.onclick = () => M.komut('alarm-onayla', { id: b.dataset.o }));
+  $('aTb').querySelectorAll('[data-rd]').forEach(b => b.onclick = () => M.komut('alarm-raftan', { id: b.dataset.rd }));
+  $('aTb').querySelectorAll('[data-r]').forEach(b => b.onclick = async () => {
+    const a = l.find(x => x.id === b.dataset.r);
+    const v = await M.kutu({ baslik: 'Alarm rafa kaldırılsın mı?', govde: `<p>${esc(a.mesaj)}</p><div class="satir"><label>Süre <select id="rDk"><option value="30">30 dk</option><option value="120">2 saat</option><option value="480" selected>8 saat</option><option value="1440">24 saat</option></select></label>
+      <input id="rNeden" placeholder="Neden (zorunlu): ör. prob değişecek, servis çağrıldı" style="flex:1;min-width:260px"></div><p class="ipucu">Süre dolunca alarm kendiliğinden geri gelir. Kim, ne zaman, neden kaydedilir.</p>`,
+      dugmeler: [{ etiket: 'Vazgeç', sinif: 'ghost', deger: null }, { etiket: 'Rafa kaldır', deger: d => ({ dakika: +d.querySelector('#rDk').value, neden: d.querySelector('#rNeden').value }) }] });
+    if (v) M.komut('alarm-raf', { id: a.id, ...v });
+  });
+}
+$('hepsiOnay').onclick = async () => { const r = await M.komut('alarm-onayla', { id: '*' }); if (r.ok) M.tost(`${r.j.sayi} alarm onaylandı`, 'ok'); };
+
+function blokCiz() {
+  const B = M.durum.alarmlar.bloklar || {}, op = M.rol('operator');
+  $('bloklar').innerHTML = Object.keys(B).length ? `<table class="t"><tbody>${Object.entries(B).map(([u, b]) => `<tr><td><b>${esc(u)}</b></td><td>${esc(b.neden)}</td><td>${esc(b.kim)} · ${M.tarih(b.t)}${b.kadar ? ` · <b>${M.tarih(b.kadar)}</b>'e kadar` : ''}</td><td>${op ? `<button class="btn ghost kucuk" data-u="${esc(u)}">Blokajı kaldır</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="yok">Blokajlı ünite yok.</p>';
+  $('bloklar').querySelectorAll('[data-u]').forEach(b => b.onclick = () => M.komut('alarm-blok', { unite: b.dataset.u, blok: false }));
+  const us = [...new Set(M.durum.harita.sinyaller.map(s => M.unite(s.kod)).filter(u => u !== 'SYS' && !B[u]))];
+  $('bUnite').innerHTML = us.map(u => `<option>${esc(u)}</option>`).join('');
+  $('blokEkle').classList.toggle('gizli', !op);
+}
+$('bBtn').onclick = async () => { const r = await M.komut('alarm-blok', { unite: $('bUnite').value, blok: true, neden: $('bNeden').value, saat: +$('bSaat').value }); if (r.ok) $('bNeden').value = ''; };
+
+function gecmisCiz() {
+  const q = $('gAra').value.trim().toLocaleLowerCase('tr');
+  const l = (M.durum.alarmlar.gecmis || []).filter(g => !q || `${g.kod} ${g.mesaj} ${g.kim || ''}`.toLocaleLowerCase('tr').includes(q));
+  $('gTb').innerHTML = l.length ? l.map(g => { const o = OLAY[g.olay] || [g.olay, 'e-mut']; return `<tr><td style="white-space:nowrap">${M.tarih(g.t)}</td><td><span class="etiket ${o[1]}">${o[0]}</span></td><td>${g.oncelik ? `<span class="etiket o-${M.ONCELIK(g.oncelik)}">${ONC[g.oncelik] || ''}</span>` : ''}</td><td>${esc(g.mesaj)}</td><td>${esc(g.kim || '')}</td></tr>`; }).join('') : '<tr><td colspan="5" class="yok">Kayıt yok.</td></tr>';
+}
+$('gAra').oninput = gecmisCiz;
+
+function kuralCiz() {
+  const K = M.durum.kurallar, yon = M.rol('yonetici');
+  $('kOzet').textContent = `${(K.kurallar || []).length} kural · ${K.dosya || ''}${K.yuklendi ? ' · ' + M.tarih(K.yuklendi) : ''}`;
+  $('kHata').innerHTML = (K.hatalar || []).length ? `<div class="bant bad" style="border-radius:8px;margin-bottom:8px">${K.hatalar.length} hatalı satır atlandı: ${K.hatalar.map(esc).join(' · ')}</div>` : '';
+  $('kTb').innerHTML = (K.kurallar || []).map(k => `<tr${k.etkin ? '' : ' style="opacity:.5"'}><td class="kod">${esc(k.kural)}${k.etkin ? '' : ' (kapalı)'}</td><td class="kod">${esc(k.kod)}</td><td>${TUR[k.tur] || k.tur}</td><td class="num">${k.esik ?? ''}${k.hist ? ` ±${k.hist}` : ''}</td><td class="num">${k.gecikme ? k.gecikme + ' s' : '—'}</td><td><span class="etiket o-${M.ONCELIK(k.oncelik)}">${ONC[k.oncelik] || ''}</span></td><td class="kod" style="white-space:normal">${esc(k.kosul)}${k.referans ? ` ↔ ${esc(k.referans)}` : ''}</td><td>${esc(k.mesaj)}</td></tr>`).join('');
+  $('kDuzenle').classList.toggle('gizli', !yon); $('kIndir').disabled = !M.rol('operator');
+}
+$('kIndir').onclick = async () => {
+  const r = await M.komut('kurallar-indir', {}); if (!r.ok) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + r.j.csv], { type: 'text/csv;charset=utf-8' })); a.download = r.j.dosya; a.click();
+};
+$('kDuzenle').onclick = async () => {
+  const r = await M.komut('kurallar-indir', {}); if (!r.ok) return;
+  const d = document.createElement('div');
+  d.innerHTML = `<p class="ipucu">Noktalı virgülle ayrılmış. Excel'den kopyalayıp yapıştırabilirsiniz. Önce "Kontrol et": kaç sinyale uyduğu ve hatalar gösterilir; sonra yükleyin. Eski dosya yedeklenir.</p><textarea id="kMetin" rows="18">${esc(r.j.csv)}</textarea><div id="kSonuc" style="margin-top:8px"></div>`;
+  const dene = async (mod, zorla) => {
+    const x = await M.komut('kurallar', { csv: d.querySelector('#kMetin').value, mod, zorla }, { sessiz: true });
+    const j = x.j;
+    d.querySelector('#kSonuc').innerHTML = `${j.tamam ? '<p class="mesaj ok">Yüklendi.</p>' : ''}${j.hata ? `<p class="mesaj bad">${esc(j.hata)}</p>` : ''}<p>${j.kural ?? '?'} kural${j.bos && j.bos.length ? ` · <b>hiçbir sinyale uymayan:</b> ${j.bos.map(esc).join(', ')}` : ''}</p>${(j.hatalar || []).length ? `<pre class="kutu">${j.hatalar.map(esc).join('\n')}</pre>` : ''}`;
+    return x;
+  };
+  M.kutu({ baslik: 'Alarm kurallarını düzenle', govde: d, dugmeler: [{ etiket: 'Kapat', sinif: 'ghost', deger: null }] });
+  const alt = d.closest('dialog').querySelector('.alt');
+  const b1 = document.createElement('button'); b1.className = 'btn ghost'; b1.textContent = 'Kontrol et'; b1.onclick = () => dene('dene');
+  const b2 = document.createElement('button'); b2.className = 'btn'; b2.textContent = 'Yükle'; b2.onclick = async () => { const x = await dene('uygula'); if (x.kod === 409 && confirm('Hatalı satırlar atlanarak yüklensin mi?')) dene('uygula', true); };
+  alt.prepend(b1); alt.append(b2);
+};
+
+M.basla({
+  kur() { aktifCiz(); blokCiz(); gecmisCiz(); kuralCiz(); },
+  alarmlar() { aktifCiz(); blokCiz(); gecmisCiz(); },
+  kurallar() { kuralCiz(); },
+});
+setInterval(() => { if (M.durum) aktifCiz(); }, 30000);
+})();
+</script>
+</body>
+</html>

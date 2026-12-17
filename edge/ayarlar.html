@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MAKOM · Ayarlar ve reçeteler</title>
+<link rel="stylesheet" href="/ortak.css">
+<style>
+.olcumler{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 4px}
+.olcum{background:#f4f6fa;border:1px solid var(--line);border-radius:8px;padding:5px 10px;min-width:110px}
+.olcum small{display:block;font-size:11px;color:var(--mut)}.olcum b{font-variant-numeric:tabular-nums}
+.ed-tablo{overflow:auto;max-width:100%}
+.ed-tablo table.t td{padding:3px 4px}.ed-tablo input{width:84px;padding:4px 6px}.ed-tablo input.ad{width:170px}.ed-tablo input.saat{width:70px}
+.ed-tablo th{white-space:nowrap;font-size:11.5px}
+.ed-tablo th span{display:block;font-weight:400;color:var(--mut)}
+@media (max-width:1000px){#uniteListe{display:flex;flex-wrap:wrap;gap:4px}#uniteListe li{border:1px solid var(--line)}#uniteListe li .alt-b{display:none}#uniteListe li[style]{flex-basis:100%;border:0}}
+</style>
+</head>
+<body>
+<header class="ust"></header>
+<main class="sayfa">
+  <div class="sekmeler"><button data-s="uniteler" class="secili">Üniteler: parametre ve program</button><button data-s="receteler">Reçeteler</button></div>
+  <section id="sUniteler" class="izgara">
+    <aside class="kart" style="padding:10px"><ul class="liste" id="uniteListe"></ul></aside>
+    <div id="uniteAlan"></div>
+  </section>
+  <section id="sReceteler" class="izgara gizli">
+    <aside class="kart" style="padding:10px"><div id="receteListe"></div><p class="ipucu">Reçete bir ünite sınıfı içindir (bunker, tünel, oda, depo). Her kayıt yeni bir sürüm açar; çalışan programlar başladıkları sürümle devam eder.</p></aside>
+    <div id="receteAlan"></div>
+  </section>
+</main>
+<script src="/ortak.js"></script>
+<script>
+(() => {
+const { $, esc } = M;
+let secili = decodeURIComponent(location.hash.slice(1)) || '', sekme = 'uniteler', duzenlenen = null;
+const SIRA = { B: 1, R: 2, O: 3, S: 4 };
+
+/* ---------- yardımcılar ---------- */
+const uniteler = () => [...new Set(M.durum.harita.sinyaller.map(s => M.unite(s.kod)).filter(u => u !== 'SYS'))].sort((a, b) => (SIRA[M.sinif(a)] || 9) - (SIRA[M.sinif(b)] || 9) || a.localeCompare(b, 'tr', { numeric: true }));
+const parametreler = u => M.durum.harita.sinyaller.filter(s => M.unite(s.kod) === u && s.grup);
+const anahtar = kod => kod.slice(kod.indexOf('-') + 1);
+// sınıfın parametre şablonu: o sınıfın ilk ünitesindeki parametreler
+function sinifParam(sinif) { const u = uniteler().find(x => M.sinif(x) === sinif); return u ? parametreler(u).filter(s => s.yazma === 'evet') : []; }
+const uniteAlarm = u => (M.durum.alarmlar.aktif || []).filter(a => a.unite === u && !a.raf);
+const program = u => (M.durum.programlar || {})[u];
+const PDURUM = { calisiyor: ['Çalışıyor', 'e-ok'], duraklatildi: ['Duraklatıldı', 'e-warn'], bitti: ['Bitti', 'e-mut'] };
+
+/* ---------- sekmeler ---------- */
+document.querySelectorAll('.sekmeler button').forEach(b => b.onclick = () => {
+  sekme = b.dataset.s;
+  document.querySelectorAll('.sekmeler button').forEach(x => x.classList.toggle('secili', x === b));
+  $('sUniteler').classList.toggle('gizli', sekme !== 'uniteler'); $('sReceteler').classList.toggle('gizli', sekme !== 'receteler');
+  if (sekme === 'receteler') receteCiz();
+});
+
+/* ---------- ünite listesi ---------- */
+function listeCiz() {
+  const us = uniteler(); if (!secili || !us.includes(secili)) secili = us[0] || '';
+  let h = '', sinif = null;
+  for (const u of us) {
+    const c = M.sinif(u);
+    if (c !== sinif) { sinif = c; h += `<li style="cursor:default;color:var(--mut);font-size:12px;margin-top:6px">${esc(M.SINIF_ADI[c] || c)}</li>`; }
+    const p = program(u), al = uniteAlarm(u);
+    h += `<li data-u="${esc(u)}"${u === secili ? ' class="secili"' : ''}><span>${esc(u)}<br><span class="alt-b">${p && p.durum !== 'bitti' ? esc(p.adimAd || '') : 'program yok'}</span></span>
+      <span>${al.length ? `<span class="etiket o-${al.some(a => a.oncelik === 'kritik') ? 'kritik' : 'orta'}">${al.length}</span>` : ''}${p ? ` <span class="etiket ${PDURUM[p.durum][1]}">${p.durum === 'calisiyor' ? '▶' : p.durum === 'duraklatildi' ? '❚❚' : '✓'}</span>` : ''}</span></li>`;
+  }
+  $('uniteListe').innerHTML = h;
+  $('uniteListe').querySelectorAll('li[data-u]').forEach(li => li.onclick = () => { secili = li.dataset.u; history.replaceState(null, '', '#' + secili); listeCiz(); uniteCiz(); });
+}
+
+/* ---------- ünite görünümü ---------- */
+function uniteCiz() {
+  const u = secili, A = $('uniteAlan');
+  if (!u) { A.innerHTML = '<div class="kart yok">Haritada ünite yok.</div>'; return; }
+  const ps = parametreler(u), blok = (M.durum.alarmlar.bloklar || {})[u];
+  const olcumler = M.durum.harita.sinyaller.filter(s => M.unite(s.kod) === u && /-IN-/.test(s.kod) && s.tip !== 'bool' && !/(STAT|K1|APP|FB)/.test(s.kod)).slice(0, 12);
+  A.innerHTML = `
+  <div class="kart"><h2>${esc(u)} <small>${esc(M.SINIF_ADI[M.sinif(u)] || '')}</small><span id="uAlarm"></span>${blok ? `<span class="etiket e-warn">alarmlar blokajda: ${esc(blok.neden)}</span>` : ''}</h2>
+    <div class="olcumler" id="olcumler">${olcumler.map(s => `<div class="olcum" title="${esc(s.kod)}"><small>${esc(s.aciklama.replace(/\s*\((yeni|PT100)\)/g, ''))}</small><b data-k="${esc(s.kod)}">—</b></div>`).join('')}</div></div>
+  <div class="kart" id="programKart"></div>
+  <div class="kart"><h2>Parametreler <small>PLC'de kayıtlı değerler; PLC kendi programında bunları kullanır</small></h2>
+    ${ps.length ? `<table class="t"><thead><tr><th>Parametre</th><th class="num">PLC'de</th><th class="num">Yeni değer</th><th>Aralık</th><th>Durum</th></tr></thead><tbody id="parTb"></tbody></table>
+    <div class="satir" style="margin-top:10px"><button class="btn" id="gozden" disabled>Değişiklikleri gözden geçir</button><button class="btn ghost" id="vazgec">Vazgeç</button><span class="mesaj" id="parMesaj"></span></div>`
+    : '<p class="yok">Bu ünitede parametre yok. Haritada "grup" sütunu dolu satırlar burada görünür.</p>'}
+    <p class="ipucu" id="parIpucu"></p></div>
+  <div class="kart"><h2>Son değerler <small>dakikada bir kaydedilen ölçüm ve hedef</small> <select id="trSaat"><option value="6">6 saat</option><option value="24" selected>24 saat</option><option value="72">3 gün</option><option value="168">7 gün</option></select><button class="btn ghost kucuk" id="trGoster">Göster</button></h2><svg class="trend" id="trend"></svg></div>
+  <div class="kart"><h2>Değişiklik kaydı ve vardiya notları <small>${esc(u)} için kim, neyi, ne zaman değiştirdi</small></h2>
+    ${M.rol('operator') ? '<div class="satir" style="margin-bottom:8px"><input id="notMetin" placeholder="Vardiya notu: ör. 2. kat probu değiştirildi, sabah sulama yapıldı" style="flex:1;min-width:300px"><button class="btn ghost" id="notEkle">Not ekle</button></div>' : ''}
+    <div id="uDeg"></div></div>`;
+  // parametre tablosu
+  if (ps.length) {
+    const tb = $('parTb'); let grup = null;
+    for (const s of ps) {
+      if (s.grup !== grup) { grup = s.grup; tb.insertAdjacentHTML('beforeend', `<tr class="grp"><td colspan="5">${esc(grup)}</td></tr>`); }
+      const yz = s.yazma === 'evet' && M.rol('operator') && M.yazma();
+      tb.insertAdjacentHTML('beforeend', `<tr data-k="${esc(s.kod)}"><td>${esc(s.aciklama)}<br><span class="kod" style="color:var(--mut)">${esc(s.kod)}</span></td>
+        <td class="num pv">—</td><td class="num">${yz ? `<input class="deg" inputmode="decimal" aria-label="${esc(s.kod)} yeni değer">` : '<span class="yok">—</span>'}</td>
+        <td style="white-space:nowrap">${s.min ?? ''}–${s.max ?? ''} ${esc(s.birim)}${s.adim ? `<br><span class="ipucu">adım ≤ ${s.adim}</span>` : ''}</td><td class="dr"></td></tr>`);
+    }
+    tb.querySelectorAll('input.deg').forEach(i => i.oninput = degisenSay);
+    $('gozden').onclick = gozdenGecir;
+    $('vazgec').onclick = () => { tb.querySelectorAll('input.deg').forEach(i => { i.value = ''; i.classList.remove('degisti'); }); degisenSay(); };
+    $('parIpucu').textContent = !M.yazma() ? 'Saha bilgisayarında yazma kapalı: parametreler yalnız görüntülenir.'
+      : !M.rol('operator') ? 'Rolünüz değiştirmeye yetmiyor (operatör gerekli).'
+      : 'Yeni değeri girin, "Değişiklikleri gözden geçir" ile onaylayın. Değer PLC\'ye yazılır ve PLC\'den geri okunarak doğrulanır.';
+  }
+  $('trGoster').onclick = trendCiz;
+  if ($('notEkle')) $('notEkle').onclick = async () => { const r = await M.komut('not', { unite: u, metin: $('notMetin').value }); if (r.ok) $('notMetin').value = ''; };
+  programCiz(); canli(); degCiz(); alarmCiz();
+}
+function degisenSay() {
+  let n = 0;
+  document.querySelectorAll('#parTb input.deg').forEach(i => { const v = M.sayi(i.value); const d = i.value.trim() !== ''; i.classList.toggle('degisti', d); if (d) n++; });
+  const b = $('gozden'); if (b) { b.disabled = !n; b.textContent = n ? `Değişiklikleri gözden geçir (${n})` : 'Değişiklikleri gözden geçir'; }
+}
+async function gozdenGecir() {
+  const liste = [], hatalar = [];
+  document.querySelectorAll('#parTb tr[data-k]').forEach(tr => {
+    const i = tr.querySelector('input.deg'); if (!i || i.value.trim() === '') return;
+    const s = M.sinyal(tr.dataset.k), v = M.sayi(i.value), eski = M.deger(s.kod);
+    if (v == null) return hatalar.push(`${s.aciklama}: sayı değil`);
+    if ((s.min != null && v < s.min) || (s.max != null && v > s.max)) return hatalar.push(`${s.aciklama}: ${s.min}–${s.max} aralığında olmalı`);
+    liste.push({ s, v, eski });
+  });
+  if (hatalar.length) { $('parMesaj').className = 'mesaj bad'; $('parMesaj').textContent = hatalar.join(' · '); return; }
+  const p = program(secili);
+  const govde = `<table class="t"><thead><tr><th>Parametre</th><th class="num">Şimdi</th><th class="num">Yeni</th></tr></thead><tbody>${liste.map(x => `<tr><td>${esc(x.s.aciklama)}</td><td class="num">${M.fmt(x.eski, x.s)}</td><td class="num"><b>${M.fmt(x.v, x.s)}</b></td></tr>`).join('')}</tbody></table>
+    ${p && p.durum === 'calisiyor' ? `<p class="mesaj bad">Bu ünitede "${esc(p.recete)}" programı çalışıyor; program hedefi bir sonraki değişiminde bu değerleri kendi değerleriyle değiştirir.</p>` : ''}
+    <p class="ipucu">Değerler ${secili} için PLC'ye yazılır. Biri bile aralık dışındaysa hiçbiri yazılmaz.</p>`;
+  if (!await M.kutu({ baslik: `${secili}: ${liste.length} parametre değişecek`, govde, dugmeler: [{ etiket: 'Vazgeç', sinif: 'ghost', deger: false }, { etiket: "PLC'ye yaz", deger: true }] })) return;
+  $('gozden').disabled = true; $('parMesaj').className = 'mesaj'; $('parMesaj').textContent = 'Yazılıyor…';
+  const r = await M.komut('toplu-yaz', { degerler: Object.fromEntries(liste.map(x => [x.s.kod, x.v])), neden: 'Ayarlar sayfası' });
+  if (r.ok) { $('parMesaj').className = 'mesaj ok'; $('parMesaj').textContent = r.j.hata || 'Yazıldı; PLC\'den geri okunuyor.'; document.querySelectorAll('#parTb input.deg').forEach(i => { i.value = ''; }); degisenSay(); }
+  else { $('parMesaj').className = 'mesaj bad'; $('parMesaj').textContent = r.j.hata || 'Yazılamadı'; $('gozden').disabled = false; }
+}
+
+/* ---------- program ---------- */
+function programCiz() {
+  const K = $('programKart'); if (!K) return;
+  const u = secili, p = program(u), sinif = M.sinif(u), op = M.rol('operator');
+  const receteler = (M.durum.receteler.receteler || []).filter(r => r.sinif === sinif);
+  if (p) {
+    const tam = (M.durum.receteler.programlar || {})[u] || {}, ad = tam.adimlar || [], oran = p.adimSaat > 0 ? Math.min(1, p.gecenMs / (p.adimSaat * 3600000)) : null;
+    const elle = Object.entries(p.elle || {}), ak = ad[p.adim] || {};
+    K.innerHTML = `<h2>Program <span class="etiket ${PDURUM[p.durum][1]}">${PDURUM[p.durum][0]}</span> <small>"${esc(p.recete)}" sürüm ${p.surum}${p.parti ? ` · parti <b>${esc(p.parti)}</b>` : ''} · başlatan ${esc(p.baslatan)} · ${M.tarih(p.baslangic)}</small></h2>
+      ${p.durum !== 'bitti' ? `<div class="satir" style="justify-content:space-between"><div><b>Adım ${p.adim + 1}/${p.adimSayisi}: ${esc(p.adimAd)}</b> · geçen ${M.sure(p.gecenMs)}${p.kalanMs != null ? ` · kalan ${M.sure(p.kalanMs)}` : ' · süre yok, "Sonraki adım" ile geçilir'}</div></div>
+      ${oran != null ? `<div class="ilerleme" style="margin-top:6px"><i style="width:${(oran * 100).toFixed(1)}%"></i></div>` : ''}` : '<p>Program bitti; PLC son değerlerle çalışmaya devam ediyor.</p>'}
+      <div class="adimlar">${ad.map((a, i) => `<span class="${i < p.adim || p.durum === 'bitti' ? 'bitti' : i === p.adim ? 'su' : ''}" title="${esc(a.ad)} · ${a.saat ? a.saat + ' sa' : 'elle'}${a.rampa ? ' · rampa' : ''}"></span>`).join('')}</div>
+      ${p.donmus ? `<p class="mesaj ${/^sayım/.test(p.donmus) ? '' : 'bad'}">⏸ Adım saati duruyor: ${esc(p.donmus)}</p>` : ''}
+      ${p.bekleme ? `<p class="mesaj">Adım süresi doldu; geçiş koşulu bekleniyor: <span class="kod">${esc(p.bekleme)}</span></p>` : ''}
+      ${ak.sayac && !p.donmus ? `<p class="ipucu">Süre yalnız şu koşul sağlanırken sayılır: <span class="kod">${esc(ak.sayac)}</span></p>` : ''}
+      ${ak.gecis && !p.bekleme ? `<p class="ipucu">Sonraki adıma geçmek için ayrıca: <span class="kod">${esc(ak.gecis)}</span></p>` : ''}
+      ${p.hata ? `<p class="mesaj bad">Yazılamadı: ${esc(p.hata)}</p>` : ''}
+      ${elle.length ? `<div class="bant warn" style="border-radius:8px;margin-top:8px">Elle değiştirildiği için programın bıraktığı parametreler: ${elle.map(([k, e]) => { const s = M.sinyal(k); return `<span style="white-space:nowrap"><b>${esc(s ? s.aciklama : k)}</b> = ${M.fmt(e.deger, s)} (${esc(e.kim)})${op ? ` <button class="btn ghost kucuk" data-birak="${esc(k)}">Programa geri ver</button>` : ''}</span>`; }).join(' · ')}</div>` : ''}
+      <details style="margin-top:8px"><summary>Adımlar ve hedefler</summary><table class="t" style="margin-top:6px"><thead><tr><th>#</th><th>Adım</th><th>Süre</th><th>Değerler</th></tr></thead><tbody>
+        ${ad.map((a, i) => `<tr${i === p.adim && p.durum !== 'bitti' ? ' style="background:#eef3ff"' : ''}><td>${i + 1}</td><td>${esc(a.ad)}${a.rampa ? ' <span class="etiket e-navy">rampa</span>' : ''}</td><td>${a.saat ? a.saat + ' sa' : 'elle'}</td><td style="font-size:12.5px">${Object.entries(a.degerler).map(([k, v]) => { const s = M.sinyal(`${u}-${k}`); return `${esc(s ? s.aciklama : k)}: <b>${M.fmt(v, s)}</b>`; }).join(' · ')}</td></tr>`).join('')}</tbody></table></details>
+      ${op ? `<div class="satir" style="margin-top:10px">${p.durum === 'calisiyor' ? '<button class="btn ghost" data-i="duraklat">Duraklat</button>' : ''}${p.durum === 'duraklatildi' ? '<button class="btn" data-i="devam">Devam et</button>' : ''}
+        ${p.durum !== 'bitti' ? '<button class="btn ghost" data-i="sonraki">Sonraki adıma geç</button><button class="btn tehlike" data-i="durdur">Programı durdur</button>' : '<button class="btn ghost" data-i="kaldir">Kaydı kaldır</button>'}</div>` : ''}
+      <p class="ipucu">Program adım süresi dolunca sonraki adıma geçer; rampalı adımlarda hedefi adım boyunca yavaşça değiştirir. PLC'ye yazılamıyorsa, ünite Manuel'deyse adım saati durur. Bir parametre elle değiştirilirse program onu bırakır. Durdurulursa PLC son yazılan değerlerle çalışmaya devam eder.</p>`;
+    K.querySelectorAll('[data-birak]').forEach(b => b.onclick = () => M.komut('program', { islem: 'birak', unite: u, kod: b.dataset.birak }));
+    K.querySelectorAll('button[data-i]').forEach(b => b.onclick = async () => {
+      const i = b.dataset.i;
+      if ((i === 'durdur' || i === 'sonraki') && !await M.kutu({ baslik: i === 'durdur' ? `${u} programı durdurulsun mu?` : `${u} sonraki adıma geçsin mi?`, govde: i === 'durdur' ? '<p>Program durur; PLC son yazılan değerlerle çalışmaya devam eder. Yeniden başlatmak için programı baştan ya da seçilen adımdan başlatmanız gerekir.</p>' : `<p>Şu anki adım "${esc(p.adimAd)}" bitmiş sayılır ve sonraki adımın değerleri PLC'ye yazılır.</p>`, dugmeler: [{ etiket: 'Vazgeç', sinif: 'ghost', deger: false }, { etiket: 'Evet', sinif: i === 'durdur' ? 'tehlike' : '', deger: true }] })) return;
+      const r = await M.komut('program', { islem: i, unite: u }); if (r.ok) M.tost('Tamam', 'ok');
+    });
+    return;
+  }
+  K.innerHTML = `<h2>Program <small>${esc(u)} üzerinde çalışan program yok</small></h2>
+    ${receteler.length ? `<div class="satir"><select id="pRecete">${receteler.map(r => `<option value="${esc(r.ad)}">${esc(r.ad)} · v${r.surum} · ${r.adimlar.length} adım</option>`).join('')}</select>
+      <label>Başlangıç adımı <select id="pAdim"></select></label><input id="pParti" placeholder="Parti no (isteğe bağlı)" style="width:160px">
+      <button class="btn" id="pBaslat"${op && M.yazma() ? '' : ' disabled'}>Programı başlat</button><button class="btn ghost" id="pTek"${op && M.yazma() ? '' : ' disabled'}>Yalnız bu adımı yaz</button></div>
+      <p class="ipucu">${!M.yazma() ? 'Yazma kapalı: program başlatılamaz.' : !op ? 'Program başlatmak için operatör yetkisi gerekli.' : 'Program reçetenin adımlarını sırayla PLC\'ye yazar. "Yalnız bu adımı yaz" programsız, tek seferlik yazar.'}</p>`
+      : `<p class="yok">${esc(M.SINIF_ADI[sinif] || sinif)} için reçete yok. "Reçeteler" sekmesinden ekleyin.</p>`}`;
+  if (!receteler.length) return;
+  const adimDoldur = () => { const r = receteler.find(x => x.ad === $('pRecete').value); $('pAdim').innerHTML = r.adimlar.map((a, i) => `<option value="${i}">${i + 1}. ${esc(a.ad)}</option>`).join(''); };
+  $('pRecete').onchange = adimDoldur; adimDoldur();
+  const onay = async (tek) => {
+    const r = receteler.find(x => x.ad === $('pRecete').value), i = +$('pAdim').value, a = r.adimlar[i];
+    const satir = Object.entries(a.degerler).map(([k, v]) => { const s = M.sinyal(`${u}-${k}`); return `<tr><td>${esc(s ? s.aciklama : k)}</td><td class="num">${M.fmt(M.deger(`${u}-${k}`), s)}</td><td class="num"><b>${M.fmt(v, s)}</b></td></tr>`; }).join('');
+    return M.kutu({ baslik: tek ? `${u}: "${a.ad}" değerleri yazılsın mı?` : `${u}: "${r.ad}" başlatılsın mı?`,
+      govde: `${tek ? '' : `<p>Program ${i + 1}. adımdan başlar, ${r.adimlar.length - i} adım sürer${r.adimlar.slice(i).every(x => x.saat > 0) ? `, toplam ${r.adimlar.slice(i).reduce((n, x) => n + x.saat, 0)} saat` : ''}. İlk adımın değerleri hemen yazılır.</p>`}
+        <table class="t"><thead><tr><th>Parametre</th><th class="num">Şimdi</th><th class="num">${a.rampa && !tek ? 'Hedef (rampa)' : 'Yeni'}</th></tr></thead><tbody>${satir}</tbody></table>`,
+      dugmeler: [{ etiket: 'Vazgeç', sinif: 'ghost', deger: false }, { etiket: tek ? 'Yaz' : 'Başlat', deger: { r, i } }] });
+  };
+  $('pBaslat').onclick = async () => { const s = await onay(false); if (!s) return; const r = await M.komut('program', { islem: 'baslat', unite: u, recete: s.r.ad, adim: s.i, parti: $('pParti').value.trim() }); if (r.ok) M.tost('Program başlatıldı; ilk değerler 15 saniye içinde yazılır', 'ok'); };
+  $('pTek').onclick = async () => { const s = await onay(true); if (!s) return; const r = await M.komut('recete', { islem: 'uygula', ad: s.r.ad, unite: u, adim: s.i }); if (r.ok) M.tost(r.j.hata || 'Yazıldı', r.j.hata ? 'bad' : 'ok'); };
+}
+
+/* ---------- canlı değerler ---------- */
+function canli() {
+  document.querySelectorAll('#olcumler b[data-k]').forEach(b => { const s = M.sinyal(b.dataset.k), v = M.durum.d[b.dataset.k]; b.textContent = v ? (v[2] === 'iyi' ? M.fmt(v[0], s) : '⚠ ' + ({ gecersiz: 'geçersiz', 'adres-yok': 'adres yok', okunamadi: 'okunamadı', 'baglanti-yok': 'bağlantı yok' }[v[2]] || v[2])) : '—'; });
+  document.querySelectorAll('#parTb tr[data-k]').forEach(tr => {
+    const k = tr.dataset.k, s = M.sinyal(k), v = M.durum.d[k], y = (M.durum.yazmalar || {})[k];
+    const ad = v && v[2] === 'iyi' ? M.secenekAdi(s, v[0]) : '';
+    tr.querySelector('.pv').textContent = v ? (v[2] === 'iyi' ? M.fmt(v[0], s) + (ad ? ` · ${ad}` : '') : v[2]) : '—';
+    const i = tr.querySelector('input.deg'); if (i && v && v[2] === 'iyi') i.placeholder = M.fmt(v[0], s, true);
+    const dr = tr.querySelector('.dr');
+    if (y && Date.now() - y.zaman < 600000) dr.innerHTML = `<span class="etiket ${{ uygulandi: 'e-ok', farkli: 'e-bad', hata: 'e-bad', bekliyor: 'e-warn' }[y.durum] || 'e-mut'}" title="${esc(y.mesaj || '')}">${{ uygulandi: 'PLC uyguladı', farkli: 'PLC farklı', hata: 'yazılamadı', bekliyor: 'doğrulanıyor' }[y.durum] || y.durum}</span> <span class="ipucu">${esc(y.kim || '')} ${M.saat(y.zaman)}</span>`;
+    else dr.textContent = '';
+  });
+}
+function alarmCiz() { const e = $('uAlarm'); if (!e) return; const al = uniteAlarm(secili); e.innerHTML = al.length ? `<a class="etiket o-${al[0].oncelik}" href="/alarmlar">${al.length} alarm</a>` : '<span class="etiket e-ok">alarm yok</span>'; }
+function degCiz() {
+  const e = $('uDeg'); if (!e) return;
+  const u = secili, l = (M.durum.degisiklikler.liste || []).filter(d => d.unite === u || (d.kod && M.unite(d.kod) === u) || String(d.mesaj || '').startsWith(u + ':')).slice(0, 40);
+  e.innerHTML = l.length ? `<table class="t"><thead><tr><th>Zaman</th><th>Kim</th><th>Değişiklik</th></tr></thead><tbody>${l.map(d => `<tr><td style="white-space:nowrap">${M.tarih(d.t)}</td><td>${esc(d.kim)}${d.kaynak === 'bulut' ? ' <span class="etiket e-navy">bulut</span>' : ''}</td><td>${d.tur === 'not' ? '📝 ' : ''}${esc(d.mesaj)}</td></tr>`).join('')}</tbody></table>` : '<p class="yok">Bu ünitede kayıtlı değişiklik yok.</p>';
+}
+async function trendCiz() {
+  const u = secili, ps = parametreler(u);
+  const hedef = ps.find(s => /PAR-(HAVA-T|T-KOMPOST|T-HEDEF|T)$/.test(s.kod));
+  const kodlar = [`${u}-IN-T1`, hedef && hedef.kod, M.sinif(u) === 'O' ? `${u}-IN-RH1` : null].filter(k => k && M.sinyal(k));
+  if (!kodlar.length) return;
+  $('trend').innerHTML = '<text x="20" y="30" fill="#5b6478">Yükleniyor…</text>';
+  const r = await M.komut('gecmis', { kodlar, saat: +$('trSaat').value });
+  if (!r.ok) return;
+  const renk = ['#0a2463', '#e06a00', '#1b7f4b'];
+  M.trend($('trend'), r.j.kodlar.map((k, i) => ({ ad: (M.sinyal(k) || {}).aciklama || k, renk: renk[i], kesik: /PAR-/.test(k), kalin: i === 0, noktalar: r.j.satirlar.map(x => [x[0], x[i + 1]]) })));
+}
+
+/* ---------- reçeteler ---------- */
+function receteCiz() {
+  const R = M.durum.receteler.receteler || [], yon = M.rol('yonetici');
+  let h = yon ? '<button class="btn" id="yeniRecete" style="width:100%;margin-bottom:8px">Yeni reçete</button>' : '';
+  for (const c of Object.keys(M.SINIF_ADI).filter(c => c !== 'SYS')) {
+    const l = R.filter(r => r.sinif === c); if (!l.length) continue;
+    h += `<div style="color:var(--mut);font-size:12px;margin:8px 0 2px">${esc(M.SINIF_ADI[c])}</div><ul class="liste">${l.map(r => `<li data-ad="${esc(r.ad)}"${duzenlenen && duzenlenen.ad === r.ad ? ' class="secili"' : ''}><span>${esc(r.ad)}<br><span class="alt-b">v${r.surum} · ${r.adimlar.length} adım · ${esc(r.kaydeden)}</span></span></li>`).join('')}</ul>`;
+  }
+  const ar = M.durum.receteler.arsiv || [];
+  if (ar.length) h += `<details style="margin-top:10px"><summary class="ipucu">Arşiv (${ar.length} eski sürüm)</summary><ul class="liste">${ar.map(r => `<li style="cursor:default"><span>${esc(r.ad)} v${r.surum}<br><span class="alt-b">${esc(r.kaydeden)} · ${M.tarih(r.zaman)}${r.silindi ? ' · silindi' : ''}</span></span></li>`).join('')}</ul></details>`;
+  $('receteListe').innerHTML = h || '<p class="yok">Reçete yok.</p>';
+  if ($('yeniRecete')) $('yeniRecete').onclick = () => { duzenlenen = { ad: '', sinif: 'O', aciklama: '', adimlar: [{ ad: 'Adım 1', saat: 24, rampa: false, degerler: {} }], yeni: true }; receteCiz(); };
+  $('receteListe').querySelectorAll('li[data-ad]').forEach(li => li.onclick = () => { duzenlenen = JSON.parse(JSON.stringify(R.find(r => r.ad === li.dataset.ad))); receteCiz(); });
+  editorCiz();
+}
+function editorCiz() {
+  const A = $('receteAlan'), r = duzenlenen, yon = M.rol('yonetici');
+  if (!r) { A.innerHTML = '<div class="kart yok">Soldan bir reçete seçin.</div>'; return; }
+  const ps = sinifParam(r.sinif), dis = yon ? '' : ' disabled';
+  const hepsi = [...new Set([...ps.map(s => anahtar(s.kod)), ...r.adimlar.flatMap(a => Object.keys(a.degerler))])];
+  const sp = k => ps.find(s => anahtar(s.kod) === k);
+  A.innerHTML = `<div class="kart"><h2>${r.yeni ? 'Yeni reçete' : `${esc(r.ad)} <small>sürüm ${r.surum} · ${esc(r.kaydeden)} · ${M.tarih(r.zaman)}</small>`}</h2>
+    <div class="satir"><label>Ad <input id="rAd" value="${esc(r.ad)}" style="width:280px"${dis}></label>
+      <label>Sınıf <select id="rSinif"${dis || (r.yeni ? '' : ' disabled')}>${['B', 'R', 'O', 'S'].map(c => `<option value="${c}"${c === r.sinif ? ' selected' : ''}>${esc(M.SINIF_ADI[c])}</option>`).join('')}</select></label></div>
+    <label style="display:block;margin-top:8px">Açıklama <input id="rAc" value="${esc(r.aciklama || '')}" style="width:100%"${dis}></label>
+    <h3>Adımlar <span class="ipucu">boş hücre = bu adımda değiştirme · süre 0 = operatör "sonraki adım" diyene kadar (geçiş koşulu varsa koşul sağlanınca) · rampa = adım boyunca öncekinden yavaşça geç · koşullarda {u} ünite, desen bütün problara uyar</span></h3>
+    <div class="ed-tablo"><table class="t"><thead><tr><th>#</th><th>Adım</th><th>Süre (sa)</th><th>Rampa</th><th title="Süre yalnız bu koşul sağlanırken sayılır, ör. {u}-IN-T[1-4] >= 57">Sayım koşulu<span>boş = her zaman</span></th><th title="Süre dolsa da bu koşul sağlanmadan sonraki adıma geçilmez, ör. {u}-IN-N1 < 8">Geçiş koşulu<span>boş = yok</span></th>${hepsi.map(k => { const s = sp(k); return `<th title="${esc(s ? s.aciklama : k)} · ${esc(k)}">${esc(s ? s.aciklama.replace(/\s*\(.*\)\s*/, '') : k)}<span>${s ? `${s.min}–${s.max} ${esc(s.birim)}` : 'haritada yok'}</span></th>`; }).join('')}${yon ? '<th></th>' : ''}</tr></thead>
+    <tbody>${r.adimlar.map((a, i) => `<tr data-i="${i}"><td>${i + 1}</td><td><input class="ad" data-f="ad" value="${esc(a.ad)}"${dis}></td><td><input class="saat" data-f="saat" inputmode="decimal" value="${a.saat ?? 0}"${dis}></td><td><input type="checkbox" data-f="rampa"${a.rampa ? ' checked' : ''}${dis}></td><td><input data-f="sayac" value="${esc(a.sayac || '')}" style="width:150px" placeholder="—"${dis}></td><td><input data-f="gecis" value="${esc(a.gecis || '')}" style="width:130px" placeholder="—"${dis}></td>
+      ${hepsi.map(k => `<td><input data-p="${esc(k)}" inputmode="decimal" value="${a.degerler[k] ?? ''}"${dis}></td>`).join('')}
+      ${yon ? `<td style="white-space:nowrap"><button class="btn ghost kucuk" data-a="yukari"${i ? '' : ' disabled'}>↑</button><button class="btn ghost kucuk" data-a="asagi"${i < r.adimlar.length - 1 ? '' : ' disabled'}>↓</button><button class="btn ghost kucuk" data-a="sil">Sil</button></td>` : ''}</tr>`).join('')}</tbody></table></div>
+    ${yon ? `<div class="satir" style="margin-top:10px"><button class="btn ghost" id="adimEkle">Adım ekle</button><span style="flex:1"></span>
+      ${r.yeni ? '' : '<button class="btn ghost" id="rKopya">Kopyasını oluştur</button><button class="btn tehlike" id="rSil">Sil</button>'}<button class="btn" id="rKaydet">${r.yeni ? 'Kaydet' : `Kaydet (sürüm ${r.surum + 1})`}</button></div><div class="mesaj" id="rMesaj"></div>`
+      : '<p class="ipucu">Reçeteyi değiştirmek için yönetici yetkisi gerekli.</p>'}
+    <p class="ipucu">Değerler kaydederken haritadaki aralıklarla denetlenir. Reçete kaydı çalışan programları değiştirmez.</p></div>`;
+  if (!yon) return;
+  const oku = () => {
+    r.ad = $('rAd').value.trim(); r.aciklama = $('rAc').value.trim(); if (r.yeni) r.sinif = $('rSinif').value;
+    A.querySelectorAll('tbody tr[data-i]').forEach(tr => {
+      const a = r.adimlar[+tr.dataset.i];
+      a.ad = tr.querySelector('[data-f=ad]').value; a.saat = M.sayi(tr.querySelector('[data-f=saat]').value) ?? 0; a.rampa = tr.querySelector('[data-f=rampa]').checked;
+      a.sayac = tr.querySelector('[data-f=sayac]').value.trim(); a.gecis = tr.querySelector('[data-f=gecis]').value.trim();
+      a.degerler = {}; tr.querySelectorAll('input[data-p]').forEach(i => { const v = M.sayi(i.value); if (v != null) a.degerler[i.dataset.p] = v; });
+    });
+  };
+  $('rSinif').onchange = () => { oku(); r.adimlar.forEach(a => { a.degerler = {}; }); editorCiz(); };
+  $('adimEkle').onclick = () => { oku(); const son = r.adimlar[r.adimlar.length - 1]; r.adimlar.push({ ad: `Adım ${r.adimlar.length + 1}`, saat: 24, rampa: false, degerler: son ? { ...son.degerler } : {} }); editorCiz(); };
+  A.querySelectorAll('button[data-a]').forEach(b => b.onclick = () => {
+    oku(); const i = +b.closest('tr').dataset.i, l = r.adimlar;
+    if (b.dataset.a === 'sil') { if (l.length > 1) l.splice(i, 1); } else { const j = b.dataset.a === 'yukari' ? i - 1 : i + 1; [l[i], l[j]] = [l[j], l[i]]; }
+    editorCiz();
+  });
+  $('rKaydet').onclick = async () => {
+    oku(); $('rMesaj').className = 'mesaj'; $('rMesaj').textContent = 'Kaydediliyor…';
+    const x = await M.komut('recete', { islem: 'kaydet', recete: { ad: r.ad, sinif: r.sinif, aciklama: r.aciklama, adimlar: r.adimlar } }, { sessiz: true });
+    if (x.ok) { M.tost(`Kaydedildi: sürüm ${x.j.surum}`, 'ok'); r.yeni = false; r.surum = x.j.surum; $('rMesaj').textContent = ''; }
+    else { $('rMesaj').className = 'mesaj bad'; $('rMesaj').innerHTML = esc(x.j.hata || 'Kaydedilemedi') + (x.j.hatalar && x.j.hatalar.length > 8 ? ` (+${x.j.hatalar.length - 8})` : ''); }
+  };
+  if ($('rKopya')) $('rKopya').onclick = () => { oku(); duzenlenen = { ...JSON.parse(JSON.stringify(r)), ad: r.ad + ' (kopya)', yeni: true }; receteCiz(); };
+  if ($('rSil')) $('rSil').onclick = async () => {
+    if (!await M.kutu({ baslik: `"${r.ad}" silinsin mi?`, govde: '<p>Reçete listeden kalkar, arşivde kalır. Çalışan bir programda kullanılıyorsa silinmez.</p>', dugmeler: [{ etiket: 'Vazgeç', sinif: 'ghost', deger: false }, { etiket: 'Sil', sinif: 'tehlike', deger: true }] })) return;
+    const x = await M.komut('recete', { islem: 'sil', ad: r.ad }); if (x.ok) { duzenlenen = null; M.tost('Silindi', 'ok'); }
+  };
+}
+
+addEventListener('hashchange', () => { const u = decodeURIComponent(location.hash.slice(1)); if (u && u !== secili) { secili = u; listeCiz(); uniteCiz(); } });
+M.basla({
+  kur() { listeCiz(); uniteCiz(); if (sekme === 'receteler') receteCiz(); },
+  degerler() { canli(); programYenile(); },
+  alarmlar() { listeCiz(); alarmCiz(); },
+  receteler() { listeCiz(); programCiz(); if (sekme === 'receteler') { const ad = duzenlenen && !duzenlenen.yeni && duzenlenen.ad; if (ad) { const r = (M.durum.receteler.receteler || []).find(x => x.ad === ad); if (r) duzenlenen = JSON.parse(JSON.stringify(r)); } receteCiz(); } },
+  degisiklik() { degCiz(); },
+});
+// program kartı her saniye yeniden çizilmesin: yalnız adım/durum değişince veya dakikada bir
+let pIz = '';
+function programYenile() { const p = program(secili); const iz = p ? `${p.durum}|${p.adim}|${p.hata}|${p.donmus}|${p.bekleme}|${Object.keys(p.elle || {}).join()}|${Math.floor(p.gecenMs / 60000)}` : ''; if (iz !== pIz) { pIz = iz; programCiz(); listeCiz(); } }
+})();
+</script>
+</body>
+</html>

@@ -1,72 +1,131 @@
 # MAKOM edge servisi
 
-Endüstriyel bilgisayarda çalışan, PLC ile Modbus TCP konuşan servis. Created by **GOTONOM**.
+Endüstriyel bilgisayarda çalışan, PLC'lerle Modbus TCP konuşan servis ve buluttaki panel. Created by **GOTONOM**.
+
+Kontrol PLC'de kalır. Bu sistem PLC'yi okur, alarmları değerlendirir, reçeteleri tutar ve PLC'nin kullandığı parametreleri/hedefleri yazar. Yazma yalnız sahadaki anahtar açıkken olur.
 
 | Dosya | Ne |
 |---|---|
-| `servis.js` | PLC'yi saniyede bir okur, panellere ve `/sinyaller` ekranına yayar, değerleri `kayit/` klasörüne yazar |
-| `sahte-plc.js` | Gerçek PLC gelmeden denemek için Modbus TCP sunucusu: aynı haritayı kullanır, PLC kurallarını taklit eder |
-| `adres-haritasi.csv` | Sinyal listesi: kod, alan, adres, tip, ölçek. **PLC ekibinin listesi gelince değişen tek dosya** |
-| `ayarlar.json` | PLC IP'si, port, birim no, adres tabanı, yazma açık/kapalı |
-| `sinyaller.html` | Canlı sinyal ekranı (loop check ekranı) |
-| `sablon-uret.js` | CSV'yi arayüz dokümanındaki şablonlardan baştan üretir (üzerine yazar) |
+| `servis.js` | PLC'leri saniyede bir okur; alarm, reçete programı, değişiklik kaydı; yerel panel `127.0.0.1:8080`; buluta bağlanır |
+| `harita.js` | Adres haritası okuyucu: başlık eş anlamlıları, tipler, kelime sırası, bit, Modicon yazımı |
+| `alarm.js` | Alarm kuralları ve alarm motoru (onay, rafa kaldırma, ünite blokajı, geçmiş) |
+| `recete.js` | Reçeteler (sürümlü) ve program yürütücü (adımlar, rampa, sayım ve geçiş koşulları) |
+| `kalici.js` | Elektrik kesilse de yarım kalmayan dosya yazma, bozuk dosyayı saklayıp yedekten açma |
+| `kurulum/` | Servisin çökünce ve açılışta kendiliğinden başlaması: Linux `makom-edge.service`, Windows `windows-hizmet.md` (NSSM) |
+| `adres-haritasi.csv` | Sinyal listesi. **PLC ekibinin listesi gelince değişen dosya** |
+| `alarm-kurallari.csv` | Alarm kuralları (eşikler MAKOM ile gözden geçirilecek) |
+| `receteler.ornek.json` | İlk açılışta yüklenen örnek reçeteler |
+| `ayarlar.json` | Varsayılan PLC, port, yazma anahtarı |
+| `sinyaller.html` `ayarlar.html` `alarmlar.html` `baglanti.html` `ortak.js` `ortak.css` | Paneller: sahada ve bulutta aynı sayfalar |
+| `sahte-plc.js` | Gerçek PLC gelmeden denemek için Modbus TCP simülatörü |
+| `sablon-uret.js` | Harita, alarm kuralları ve örnek reçeteleri arayüz dokümanı şablonlarından baştan üretir (üzerine yazar) |
 
-## Ofiste: sahte PLC ile
+Çalışırken oluşan dosyalar git'e girmez: `veri/` (panelden girilen bağlantı ayarı, reçeteler, programlar, alarm durumu, harita yedekleri) ve `kayit/` (değerler, olaylar, alarmlar, değişiklikler).
 
-```bash
-cd edge && npm install
-node sahte-plc.js          # Modbus 5020 · arıza paneli http://127.0.0.1:5021
-node servis.js             # ikinci terminalde · http://127.0.0.1:8080/sinyaller
-```
+## Sayfalar
 
-- `http://127.0.0.1:8080/bunker.html` bunker panelini canlı modda açar ("CANLI · PLC").
-- Arıza paneli prob arızası, sürücü arızası, pano Manuel anahtarı, acil stop ve hız (×1, ×10, ×60) verir.
-- `SIKI=1 node sahte-plc.js` haritada olmayan adreslere "illegal data address" döner; PLC'nin adres reddetmesini denemek için.
+| Sayfa | Ne yapılır | En az rol (bulutta) |
+|---|---|---|
+| `/sinyaller` | Bütün sinyaller canlı, kalite, loop check; tek tek hedef yazma; uzaktan kontrol isteği | izleyici (yazma: operatör) |
+| `/ayarlar` | Ünite seçilir: ölçümler, PLC parametreleri (gözden geçir → yaz → geri oku), program başlat/duraklat/sonraki adım/durdur, son 24 saat grafiği, ünitenin değişiklik kaydı. "Reçeteler" sekmesi: reçete düzenleyici | izleyici (yazma ve program: operatör, reçete kaydı: yönetici) |
+| `/alarmlar` | Etkin alarmlar, onay, rafa kaldırma (nedenli, en çok 24 saat), ünite blokajı (boş bunker), geçmiş, kurallar ve kural düzenleme | izleyici (onay: operatör, kural: yönetici) |
+| `/baglanti` | PLC listesi (IP, port, birim no, kelime sırası), dene → kaydet, adres yoklama, harita yükleme (Excel'den yapıştır), harita yedekleri, bütün değişiklik kaydı | izleyici (bağlantı ve harita: yönetici) |
+| `/bunker.html` | Bunker operatör paneli, canlı modda PLC verisiyle | |
 
-## Sahada: gerçek PLC'ye salt okunur bağlanmak
+Yerel panelde (saha bilgisayarı, `127.0.0.1`) giriş yoktur; her şey "saha" adına yapılır.
 
-1. PLC ekibinden şunları alın: PLC'nin IP'si, Modbus portu (genelde 502), birim no (unit id, genelde 1), adresler 0 mı 1 tabanlı mı.
-2. Laptopa PLC ağında boş bir **sabit IP** verin (adresi PLC ekibi söyler) ve switch'e takın. Laptopu PLC ağına PLC ekibinin izni olmadan bağlamayın.
-3. Servisi başlatın:
+## Yarın sahada: sırayla
+
+1. **PLC ekibinden alın:** master PLC'nin IP'si, port (genelde 502), birim no, adresler 0 mı 1 tabanlı, 32 bit değerlerin kelime sırası, sıcaklık ölçeği (°C×10 teyitli), en çok kaç Modbus bağlantısı kabul ettiği, watchdog ve uzaktan kontrol register'ları, hangi register'ların yazılabileceği ve sınırları, bağlantı koparsa PLC'nin ne yaptığı.
+2. **Laptopu bağlayın:** PLC ağında boş bir sabit IP (PLC ekibi söyler), ethernet kablosu switch'e. İnternet Wi-Fi'dan. İki ağı köprülemeyin.
+3. **Servisi başlatın** (yazma kapalı):
 
    ```bash
-   PLC_HOST=192.168.0.10 PLC_PORT=502 PLC_BIRIM=1 ADRES_TABANI=0 node servis.js
+   cd edge && node servis.js
    ```
 
-4. `http://127.0.0.1:8080/sinyaller` açın. Üstte "Bağlı" ve PLC sayacının arttığını görmelisiniz.
+4. `http://127.0.0.1:8080/baglanti` → PLC'nin IP'si, port, birim no → **Bağlantıyı dene** → **Kaydet ve bağlan**. (Ya da komut satırından: `PLC_HOST=192.168.0.10 PLC_PORT=502 node servis.js`.)
+5. **Adres yoklama** ile bilinen bir değeri okuyun: PLC ekranında 17,1 °C görünen sıcaklık ham 171 gelmeli. 32 bit bir sayaçta dört sıradan hangisi anlamlıysa bağlantı ayarında o seçilir.
+6. **Harita:** PLC ekibinin Excel listesinden hücreleri kopyalayın → `/baglanti` → "Yapıştır veya düzenle" → yapıştırın → **Kontrol et** (kaç sinyal, hangileri değişiyor, hatalı satırlar) → **Yükle**. Eski harita yedeklenir. Kod sütunu bizim kodlarımızsa (B1-IN-T1…) alarm kuralları, reçeteler ve paneller doğrudan çalışır; PLC ekibinin adlarıysa kod sütununu bizim kodlarla eşleştirin (Excel'de bir sütun).
+7. `/sinyaller` ekranında loop check (aşağıda). "Yalnız sorunlu" filtresi adres/tip hatalarını gösterir.
+8. Bulutta `https://makom-tunel-production.up.railway.app/sinyaller` aynı veriyi göstermeli.
 
-**Servis varsayılan olarak hiçbir şey yazmaz.** Salt okunur modda PLC'ye tek bir bayt gitmez; yalnız okuma istekleri gider. Yazma (`YAZMA=acik`) gerçek PLC'de ancak PLC ekibi watchdog ve sınırları programa koyduktan, sinyaller tek tek doğrulandıktan ve operatör hazırken açılır (arayüz dokümanı Bölüm 9).
+9. Mümkünse PLC ekibinden sabit değerli bir **imza register'ı** isteyin (ör. 4242). `ayarlar.json` → `"imza": { "kod": "SYS-IN-IMZA", "deger": 4242 }` yazılırsa, bu değer okunmadıkça hiçbir şey yazılmaz: 0/1 adres tabanı hatası geri okumayla yakalanamaz, imza yakalar.
 
-## Bulut paneli: sahayı uzaktan izlemek ve komut vermek
+**Yazma kapalı kalır.** Gerçek PLC'de yazma ancak PLC ekibi watchdog'u ve sınırları programa koyduktan, yazılabilir register'lar tek tek doğrulandıktan ve operatör hazırken açılır (`YAZMA=acik node servis.js` veya `ayarlar.json` → `"yazma": true`). Bu anahtar buluttan değişmez.
+
+## Adres haritası sütunları
+
+`kod;aciklama;alan;adres;tip;olcek;ofset;birim;yazma;min;max;geri_bildirim;adim;grup;plc;kart_kanal`
+
+- **Başlıklar** İngilizce de olabilir: Tag/Name, Address, Data Type, Description, Scale, Unit, Access (R/RW)… Ayraç `;`, `,` veya sekme (Excel'den kopyala-yapıştır sekmeyle gelir).
+- **alan:** Coil, DI, IR, HR (0x/1x/3x/4x da olur). Adres `30101`/`40001` gibi yazıldıysa alan boş bırakılabilir; ilk hane alanı söyler.
+- **adres:** `101` (adres tabanına göre), `40001`, `400001`, `40010.3` (register içindeki 3. bit, salt okunur).
+- **tip:** bool, int16 (INT), uint16 (UINT, WORD), int32 (DINT), uint32 (UDINT, DWORD), float32 (REAL).
+- **olcek / ofset:** mühendislik değeri = ham × ölçek + ofset. °C×10 → ölçek 0,1.
+- **yazma:** boş = salt okunur; `evet` (RW) = panelden yazılabilir, **min ve max zorunlu**; `servis` = yalnız servis yazar (watchdog, uzaktan kontrol isteği).
+- **geri_bildirim:** PLC'nin "uyguladığım değer" sinyali; yoksa yazılan register geri okunarak doğrulanır.
+- **adim:** elle yazmada bir seferde en çok değişim (ör. sıcaklık hedefi 2 °C).
+- **grup:** dolu satırlar Ayarlar sayfasında o başlık altında parametre olarak görünür.
+- **plc:** birden çok PLC varsa bağlantı ayarındaki adı; boş = ilk PLC.
+
+Hatalı satır atlanır ve satır numarasıyla gösterilir; geri kalan sinyaller okunmaya devam eder. Dosya kaydedilince servis bir saniye içinde yeniden yükler.
+
+## Alarm kuralları
+
+`kural;kod;tur;esik;histerezis;gecikme_s;birakma_s;oncelik;mesaj;yapilacak;kosul;referans;etkin`
+
+- Bir kural kod desenine uyan her sinyal için ayrı alarm üretir: `B?-IN-T?` üç bunkerin sekiz probu, `O??-IN-C1` yirmi odanın CO₂'si.
+- **Türler:** `ust`, `alt`, `esit` (arıza biti = 1), `kalite` (sensör okunamıyor), `donuk` (eşik saniye değişmiyor; PLC canlılık sayacı), `sapma` (reçetedeki hedeften uzaklık; `referans` sütunu), `baglanti` (PLC).
+- **Gecikme / bırakma / histerezis:** anlık sıçrama alarm olmaz, eşik çevresinde titreşen alarm kapanıp açılmaz.
+- **Koşul:** `{u}-OUT-S1=1 & SYS-IN-REMOTE=1` gibi; `{u}` ünite. `@yazma=1` yalnız yazma açıkken.
+- **Öncelik:** kritik, yuksek, orta, dusuk. Bulutta `ALARM_WEBHOOK` tanımlıysa yeni kritik/yüksek alarmlar ve saha bağlantısı kaybı bu adrese `{"text": …}` olarak gider (Slack, Teams, Google Chat veya bir SMS/WhatsApp geçidi); onaylanmayan kritik alarm `ALARM_TEKRAR_DK` (30) dakikada bir yinelenir.
+- PLC bağlantısı yokken o PLC'nin sinyal alarmları değerlendirilmez; yalnız bağlantı alarmı gelir (alarm seli olmasın).
+
+## Sahada onay
+
+Yazma açıkken buluttan gelen ve yazma kapısının kendisini değiştiren istekler hemen uygulanmaz: PLC bağlantı ayarı, yazılabilir satırların adres/tip/ölçek/sınır değişiklikleri, uzaktan kontrol isteği. Bunlar `/baglanti` sayfasının üstünde "Sahada onay bekleyen değişiklikler" olarak görünür ve yalnız saha bilgisayarındaki yerel panelden onaylanır (24 saat içinde). Yazma kapalıyken bu değişiklikler PLC'ye hiçbir şey yazdıramayacağı için doğrudan uygulanır; yarınki salt okunur kurulum buluttan da yapılabilir.
+
+Buluttan her zaman yapılabilenler (rol yetiyorsa): parametre ve hedef yazma (haritadaki sınırlar içinde), reçete ve program, alarm onayı/rafa kaldırma/blokaj, salt okunur satırların harita değişikliği, alarm kuralları.
+
+## Reçeteler ve programlar
+
+- Reçete bir ünite sınıfı içindir: B bunker, R tünel, O oda, S depo. Adımlar: ad, süre (saat; 0 = operatör "sonraki adım" diyene kadar), rampa, parametre değerleri (boş = değiştirme).
+- Her kayıt yeni bir sürüm açar; eski sürüm arşivde kalır. Başlatılan program reçetenin o anki kopyasıyla çalışır.
+- Program 15 saniyede bir: süre dolunca sonraki adıma geçer; rampalı adımda analog değerleri (sıcaklık, nem, CO₂) adım başındaki değerden hedefe doğrusal yürütür. Etap, mod gibi sayı kodlu parametreler rampada da hemen geçer.
+- **Adım saati yalnız program gerçekten işlerken sayar:** PLC'ye yazılamıyorsa, PLC bağlı değilse, ünitenin pano anahtarı Manuel'deyse veya acil stop basılıysa durur; 2 dakikadan uzun sürerse "program ilerlemiyor" alarmı gelir. Saat ayarı değişse de kaymaz.
+- **Sayım koşulu** (ör. `{u}-IN-T[1-4] >= 57`): süre yalnız bütün problar koşulu sağlarken sayılır (garantili pastörizasyon süresi). **Geçiş koşulu** (ör. `{u}-IN-N1 < 8`): süre dolsa da koşul sağlanmadan sonraki adıma geçilmez.
+- **Elle değişiklik:** çalışan programın bir parametresi panelden veya PLC ekranından değiştirilirse program o parametreyi bırakır ve Ayarlar sayfasında "Programa geri ver" düğmesi çıkar.
+- PLC veya servis yeniden başlayınca (elektrik kesintisi) program hedeflerini yeniden yazar.
+- Rampalı adımlarda kompost ısınma hızı saatte 1,5 °C, soğuma 2 °C'yi aşamaz (reçete kaydedilirken denetlenir; `ayarlar.json` → `rampa_sinirlari`). MIN/MAX ve ALT/HEDEF/UST çiftleri ters olamaz; yazarken sınırlar bir an bile ters düşmeyecek sırayla yazılır.
+- Program başlatırken parti numarası girilebilir; ünite sayfasında vardiya notu eklenir (değişiklik kaydına geçer).
+
+## Bulut
 
 ```
 saha bilgisayarı (servis.js) ──HTTPS, saniyede bir──▶ Railway (server.js) ◀── giriş yapmış panel
 ```
 
-- Saha bilgisayarı buluta **kendisi bağlanır**; tesiste dışarıya port açılmaz, PLC internete hiç çıkmaz.
-- Her saniye PLC değerlerini gönderir ve buluttaki panelin kuyruğa koyduğu komutları alır (gecikme ~1 s).
-- Buluttan gelen komut sahada yerel komutla **aynı kapıdan** geçer: yazma kapalıysa, sinyal yazılabilir listede yoksa veya değer aralık dışındaysa reddedilir. 10 saniyeden eski komut uygulanmaz. PLC kendi sınırlarını ayrıca uygular.
-- İnternet koparsa sahada hiçbir şey değişmez; bulut paneli "Saha bilgisayarı bağlı değil" gösterir ve komut kabul etmez.
-- Bulutta `/giris` ile panel şifresiyle girilir. Giriş yapan kullanıcı `/sinyaller` ekranını ve bunker panelini canlı görür; girişsiz ziyaretçi eskisi gibi demo simülasyonunu görür.
-- Bunker panelinde "Fanı çalıştır / durdur" düğmeleri yalnız saha bilgisayarında yazma açıkken görünür. PLC uzaktan kontrolde değilse panel bunu söyler; uzaktan kontrol `/sinyaller` ekranından istenir.
+- Saha bilgisayarı buluta **kendisi bağlanır**; tesiste dışarıya port açılmaz, PLC internete çıkmaz.
+- Buluttan gelen her komut sahada yerel komutla **aynı kapıdan** geçer. Eski komut uygulanmaz (10 s; bağlantı/harita gibi uzun işler 30 s).
+- Bulut sunucusu tesis verisi saklamaz: reçeteler, harita, kurallar ve kayıt saha bilgisayarındadır; yeniden deploy bir şey kaybettirmez.
+- Saha bilgisayarı 60 saniye susarsa bulut kendi kritik alarmını üretir.
 
-Bağlantı için saha bilgisayarında `edge/ayarlar.yerel.json` gerekir (git'e girmez):
+Saha bilgisayarında `edge/ayarlar.yerel.json` (git'e girmez):
 
 ```json
 { "bulut_adres": "https://makom-tunel-production.up.railway.app", "edge_token": "…" }
 ```
 
-Railway'de aynı değer `EDGE_TOKEN`, panel şifresi `PANEL_SIFRE` ortam değişkenidir. İkisi tanımlı değilse bulut sunucusu canlı bağlantıyı kapatır ve yalnız demo sayfalarını sunar.
+Railway değişkenleri: `EDGE_TOKEN` (aynı değer), `PANEL_KULLANICILAR` (kişi bazlı giriş), isteğe bağlı `ALARM_WEBHOOK`. `PANEL_KULLANICILAR` yoksa tek `PANEL_SIFRE` "panel" adıyla yönetici olarak girer.
 
-## Adres listesi gelince
+Kullanıcı eklemek:
 
-1. `adres-haritasi.csv` dosyasını Excel'de açın. Kod ve açıklama kalsın; **adres**, **tip** ve **ölçek** sütunlarını PLC ekibinin listesine göre düzeltin, **kart_kanal** sütununu doldurun.
-2. Kaydedin: "CSV UTF-8" (noktalı virgül, virgül veya sekme ayracı olur).
-3. Servis dosyayı bir saniye içinde yeniden yükler; `/sinyaller` ekranı tabloyu yeniler ve "Olaylar"da kaç sinyalin değiştiğini yazar. Servisi yeniden başlatmak gerekmez.
+```bash
+node kullanici.js ata yonetici
+```
 
-Hatalı satır (tanınmayan alan, çakışan adres, aynı kod) atlanır ve ekranın üstünde kırmızı kutuda satır numarasıyla gösterilir; geri kalan sinyaller okunmaya devam eder.
-
-Adres yazımı: `101` (adres tabanına göre), ya da `30102` / `40001` gibi beş haneli Modbus yazımı. Beş haneli yazımda ilk hane alanı söyler (0 coil, 1 discrete input, 3 input register, 4 holding register), kalanı 1 tabanlıdır.
+Şifreyi sorar, `ad:rol:scrypt$…` satırı üretir; birden çok kullanıcı `;` ile ayrılıp `PANEL_KULLANICILAR`'a konur. Roller: **izleyici** (görür), **operatör** (parametre ve hedef yazar, program yönetir, alarm onaylar), **yönetici** (+ PLC bağlantısı, harita, alarm kuralları, reçete kaydı).
 
 ## Sinyal doğrulama (loop check)
 
@@ -75,9 +134,7 @@ Adres yazımı: `101` (adres tabanına göre), ya da `30102` / `40001` gibi beş
 - Bir probu elle ısıtın: doğru `T` satırı yanıp sönmeli, değer artmalı.
 - Bir fanı panodan çalıştırın: ilgili `S1` satırı 1 olmalı, hız ve güç gelmeli.
 - Panodaki anahtarı Manuel'e alın: `AUTO` satırı 0 olmalı.
-- Bir probun kablosunu çıkarın: satır "Geçersiz (−32768)" olmalı, 0 değil.
-
-Kalite sütunu:
+- Bir probun kablosunu çıkarın: satır "Geçersiz (−32768)" olmalı, 0 değil; Alarmlar'da "prob okunamıyor" gelmeli.
 
 | Kalite | Anlamı |
 |---|---|
@@ -85,23 +142,39 @@ Kalite sütunu:
 | Geçersiz (−32768) | PLC bu değeri geçersiz işaretledi (kopuk prob, aralık dışı) |
 | PLC adresi reddetti | Bu adres PLC'de yok; adres, alan veya adres tabanı yanlış olabilir |
 | Okunamadı / Bağlantı yok | Zaman aşımı veya bağlantı kopuk |
+| PLC tanımsız | Haritadaki `plc` adı bağlantı ayarlarında yok |
 
-Okunan değerler dakikada bir `kayit/degerler-GÜN.jsonl`, olaylar `kayit/olaylar-GÜN.log` dosyasına yazılır.
+## Ofiste: sahte PLC ile
+
+```bash
+cd edge && npm install
+node sahte-plc.js          # Modbus 5020 · arıza paneli http://127.0.0.1:5021
+YAZMA=acik node servis.js  # ikinci terminalde · http://127.0.0.1:8080/ayarlar
+```
+
+Arıza paneli prob arızası, sürücü arızası, pano Manuel, acil stop ve hız (×1, ×10, ×60) verir. `SIKI=1` haritada olmayan adrese "illegal data address" döner; `SIRA=CDAB` 32 bit değerleri ters kelime sırasıyla sunar.
 
 ## Ayarlar (`ayarlar.json`, ortam değişkeniyle de değişir)
 
+Öncelik: ortam değişkeni > panelden girilen (`veri/baglanti.json`) > `ayarlar.json`.
+
 | Ayar | Ortam | Varsayılan | Not |
 |---|---|---|---|
-| `plc.host` / `plc.port` / `plc.birim_no` | `PLC_HOST` / `PLC_PORT` / `PLC_BIRIM` | 127.0.0.1 / 5020 / 1 | Gerçek PLC'de port genelde 502 |
+| `plcler[0].host` / `port` / `birim_no` | `PLC_HOST` / `PLC_PORT` / `PLC_BIRIM` | 127.0.0.1 / 5020 / 1 | Gerçek PLC'de port genelde 502 |
 | `adres_tabani` | `ADRES_TABANI` | 0 | PLC ekibi 1 tabanlı verirse 1 |
-| `kelime_sirasi` | | yuksek-once | 32 bit değerlerde (kWh) `dusuk-once` olabilir |
-| `yazma` | `YAZMA=acik` | false | Açıkken her saniye `SYS-OUT-HB` artırılır |
+| kelime sırası | `KELIME_SIRASI` | ABCD | Panelden PLC başına seçilir |
+| `yazma` | `YAZMA=acik` | false | Yalnız sahada; açıkken her saniye `SYS-OUT-HB` artırılır |
 | `tek_register_yazma` | | fc6 | PLC yalnız FC16 kabul ediyorsa `fc16` |
-| `http_port` / `http_adres` | `HTTP_PORT` / `HTTP_ADRES` | 8080 / 127.0.0.1 | Tabletler için `0.0.0.0`; o zaman yazma açıkken ağdaki herkes yazabilir |
+| `http_port` / `http_adres` | `HTTP_PORT` / `HTTP_ADRES` | 8080 / 127.0.0.1 | `0.0.0.0` yapılırsa ağdaki herkes yerel paneli girişsiz kullanır |
+
+## Kayıtlar
+
+`kayit/degerler-GÜN.jsonl` dakikada bir bütün değerler (~25 MB/gün); ertesi gün sıkıştırılır (~10 kat), `kayit_saklama_gun` (365) gün saklanır. Olay, alarm ve değişiklik günlükleri 3 yıl. Buluta değerler yalnız değiştikçe ve sıkıştırılmış gider (tam liste 5 dakikada bir).
 
 ## Henüz yok
 
-- Tarif ve çevrim motoru: bunker paneli canlı modda ölçümleri gösterir, fan kararını PLC'nin kendi programı verir. Paneldeki proses ayarları (çalışma/durma süresi, hedef sıcaklık) henüz PLC'ye gitmiyor; PLC programı bu parametreleri Modbus'tan açarsa doğrudan yazılabilir.
-- Tünel ve oda panellerinin canlı modu (sinyaller okunuyor, `/sinyaller` ekranında görünüyor).
-- Buluta gönderim ve uzun süreli veritabanı; şimdilik dosyaya kayıt.
-- Kişi bazında kullanıcı ve yetki: bulutta tek bir panel şifresi var.
+- Bunker dışındaki (tünel, oda) operatör panellerinin canlı modu; Ayarlar sayfası bu ünitelerin ölçümlerini, parametrelerini ve programını gösteriyor.
+- Partinin bunkerden tünele, tünelden odaya izlenmesi ve parti raporu (şimdilik programa parti no yazılıyor).
+- Bulutta iki adımlı doğrulama (MFA) ve saha bilgisayarı başına ayrı anahtar.
+- İnternet yokken telefona alarm (şimdilik bildirim buluttan, `ALARM_WEBHOOK`).
+- Birden çok PLC'de PLC başına adres tabanı (şimdilik ortak).

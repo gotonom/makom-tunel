@@ -4,7 +4,8 @@
 // bunker fanında 7 dk sınırı, fan hızında %20–100 sınırı, odada ısıtma–soğutma kilidi.
 //
 // Çalıştırma: node sahte-plc.js        (Modbus 5020, arıza paneli http://127.0.0.1:5021)
-// Ortam: MODBUS_PORT, KONTROL_PORT, HIZ (simülasyon hızı, 1 = gerçek zaman), SIKI=1 (haritada olmayan adres istisna döner)
+// Ortam: MODBUS_PORT, KONTROL_PORT, HIZ (simülasyon hızı, 1 = gerçek zaman), SIKI=1 (haritada olmayan adres istisna döner),
+//        SIRA=ABCD|CDAB|BADC|DCBA (32 bit kelime sırası), PLC_AD (birden çok PLC denemesi: SIKI ile yalnız o PLC'nin satırlarını sunar)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -18,6 +19,8 @@ const PORT = +(process.env.MODBUS_PORT || 5020);
 const KPORT = +(process.env.KONTROL_PORT || 5021);
 let HIZ = +(process.env.HIZ || 1);
 const SIKI = process.env.SIKI === '1';
+const SIRA = H.sira({ sira: process.env.SIRA || 'ABCD' });
+const PLC_AD = process.env.PLC_AD || '';
 const BOYUT = 2100;
 
 const bellek = { coil: new Uint8Array(BOYUT), di: new Uint8Array(BOYUT), ir: new Uint16Array(BOYUT), hr: new Uint16Array(BOYUT) };
@@ -27,22 +30,30 @@ function haritaYukle() {
   const { sinyaller, hatalar } = H.oku(HARITA, { tabani: ayar.adres_tabani });
   kodlar = new Map(sinyaller.map(s => [s.kod, s]));
   dolu = { coil: new Set(), di: new Set(), ir: new Set(), hr: new Set() };
-  for (const s of sinyaller) for (let k = 0; k < s.uzunluk; k++) dolu[s.alan].add(s.protokol + k);
+  const ait = s => !PLC_AD || (s.plc || process.env.ILK_PLC || 'ana') === PLC_AD;
+  for (const s of sinyaller) if (ait(s)) for (let k = 0; k < s.uzunluk; k++) dolu[s.alan].add(s.protokol + k);
+  // parametrelerin ilk değerleri: PLC açılışta kendi kayıtlı ayarlarıyla gelir
+  for (const s of sinyaller) if (s.grup && s.yazma === 'evet' && al(s.kod) === 0) { const v = VARSAYILAN[s.kod.slice(s.kod.indexOf('-') + 1)]; if (v != null) koy(s.kod, v); else if (s.min != null) koy(s.kod, s.min); }
   console.log(`Sahte PLC haritası: ${sinyaller.length} sinyal${hatalar.length ? `, ${hatalar.length} hatalı satır` : ''}`);
 }
 
+const VARSAYILAN = { 'PAR-MOD': 1, 'PAR-FAN-CALISMA': 5, 'PAR-FAN-DURMA': 25, 'PAR-FAN-HIZ': 100, 'PAR-T-HEDEF': 72, 'PAR-T-UST': 78, 'PAR-T-ALT': 60, 'PAR-O2-MIN': 8,
+  'PAR-ETAP': 4, 'PAR-T-KOMPOST': 47, 'PAR-T-HAVA-MIN': 42, 'PAR-T-HAVA-MAX': 50, 'PAR-TAZE-MIN': 15, 'PAR-TAZE-MAX': 60,
+  'PAR-HAVA-T': 18, 'PAR-RH': 88, 'PAR-CO2': 1200, 'PAR-FAN-MIN': 50, 'PAR-T': 2, 'PAR-KOMPOST-T': 26 };
 /* ---------- haritadaki koda göre okuma/yazma ---------- */
 function koy(kod, deger) {
   const s = kodlar.get(kod); if (!s || s.protokol + s.uzunluk > BOYUT) return;
   if (s.alan === 'coil' || s.alan === 'di') { bellek[s.alan][s.protokol] = deger ? 1 : 0; return; }
-  if (deger == null) { bellek[s.alan][s.protokol] = 0x8000; return; }
-  if (s.uzunluk === 2) { const ham = Math.round(deger / s.olcek) >>> 0; bellek[s.alan][s.protokol] = ham >>> 16; bellek[s.alan][s.protokol + 1] = ham & 0xffff; return; }
-  bellek[s.alan][s.protokol] = Math.round(deger / s.olcek) & 0xffff;
+  if (s.bit != null) { const w = bellek[s.alan][s.protokol]; bellek[s.alan][s.protokol] = deger ? w | (1 << s.bit) : w & ~(1 << s.bit); return; }
+  if (deger == null) { if (s.tip === 'float32') { bellek[s.alan][s.protokol] = 0x7fc0; bellek[s.alan][s.protokol + 1] = 0; } else bellek[s.alan][s.protokol] = 0x8000; return; }
+  let kel;
+  try { kel = H.kelimeler(s, kirp(deger, -1e9, 1e9), { sira: SIRA }); } catch (e) { return; }
+  kel.forEach((w, i) => { bellek[s.alan][s.protokol + i] = w; });
 }
 function al(kod) {
   const s = kodlar.get(kod); if (!s || s.protokol + s.uzunluk > BOYUT) return null;
   if (s.alan === 'coil' || s.alan === 'di') return bellek[s.alan][s.protokol];
-  return H.coz(s, Array.from(bellek[s.alan].subarray(s.protokol, s.protokol + s.uzunluk))).deger;
+  return H.coz(s, Array.from(bellek[s.alan].subarray(s.protokol, s.protokol + s.uzunluk)), { sira: SIRA }).deger;
 }
 
 /* ---------- arıza enjeksiyonu ---------- */
@@ -87,9 +98,10 @@ function problar(u, kodlar, degerler, stat) {
 
 function bunker(u, dt, simdi) {
   const b = durum[u] ||= { T: 58 + gurultu(6), off: [-1.6, -0.7, 0.3, 0.9, 1.3, 0.6, -0.3, -1.1], faz: Math.random() * 1500, acik: 0, kilit: 0, f: 0, o2: 15, kwh: 1800 + Math.random() * 400 };
-  // PLC'nin kendi programı: 5 dk çalış / 25 dk dur, %100
-  b.faz = (b.faz + dt) % 1800;
-  const yerel = b.faz < 300 ? 100 : 0;
+  // PLC'nin kendi programı: parametrelerdeki çalışma/durma süresi ve hız (varsayılan 5 dk / 25 dk, %100)
+  const run = (al(`${u}-PAR-FAN-CALISMA`) || 5) * 60, stop = (al(`${u}-PAR-FAN-DURMA`) || 25) * 60, mod = al(`${u}-PAR-MOD`) ?? 1, hiz = al(`${u}-PAR-FAN-HIZ`) || 100;
+  b.faz = (b.faz + dt) % (run + stop);
+  const yerel = mod === 0 ? 100 : mod === 2 ? 0 : b.faz < run ? hiz : 0;
   let { calis, hedef, uygulanan } = fanHedef(u, `${u}-OUT-S1`, `${u}-OUT-F1`, yerel);
   // 7 dk sınırı: kesintisiz en çok 7 dk, sonra en az 3 dk durur
   if (b.kilit > 0) { b.kilit -= dt; calis = false; }
@@ -116,7 +128,8 @@ function tunel(u, dt, simdi) {
   r.da = r.da + kirp(daH - r.da, -dt * 100 / 150, dt * 100 / 150);    // Belimo 150 s tam açma
   r.db = r.db + kirp(dbH - r.db, -dt * 100 / 150, dt * 100 / 150);
   const k = (r.fa + r.fb) / 200, dk = dt / 60, dis = disHava(simdi);
-  r.T += (0.004 * (58 - r.T) - 0.01 * k * (r.da / 100) * (r.T - dis)) * dk + gurultu(0.01);
+  const tH = al(`${u}-PAR-T-KOMPOST`) || 50;
+  r.T += (0.02 * (tH - r.T) - 0.002 * k * (r.da / 100) * (r.T - dis)) * dk + gurultu(0.01);
   r.nh3 = Math.max(2, r.nh3 - 0.004 * dk * (0.5 + r.da / 100));
   const kwa = 30 * (r.fa / 100) ** 3, kwb = 30 * (r.fb / 100) ** 3;
   r.kwa += kwa * dt / 3600; r.kwb += kwb * dt / 3600;
@@ -139,9 +152,11 @@ function oda(u, dt, simdi) {
   o.f = yaklas(o.f, F.calis ? F.hedef : 0, dt / 10);
   o.da = o.da + kirp(daH - o.da, -dt * 100 / 150, dt * 100 / 150); o.db = o.db + kirp(dbH - o.db, -dt * 100 / 150, dt * 100 / 150);
   const dk = dt / 60, k = o.f / 100;
-  o.T += (0.01 * (22 - o.T) + (h - c) / 100 * 0.08 * k) * dk + gurultu(0.01);
-  o.co2 = kirp(o.co2 + (8 - 0.25 * k * (o.da / 100) * (o.co2 - 420) / 10) * dk + gurultu(3), 400, 5000);
-  o.rh = kirp(o.rh + gurultu(0.2), 70, 99);
+  // PLC'nin iklim kontrolü hedeflere yaklaştırır (ısıtma/soğutma çıkışları bilgisayardan gelmiyorsa)
+  const tH = al(`${u}-PAR-HAVA-T`) || 18, cH = al(`${u}-PAR-CO2`) || 1200, rH = al(`${u}-PAR-RH`) || 88;
+  o.T += (0.03 * (tH - o.T) + (h - c) / 100 * 0.08 * k) * dk + gurultu(0.01);
+  o.co2 = kirp(o.co2 + 0.03 * (cH - o.co2) * dk + gurultu(3), 400, 20000);
+  o.rh = kirp(o.rh + 0.05 * (rH - o.rh) * dk + gurultu(0.2), 60, 99);
   const kw = 2.2 * k ** 3; o.kwh += kw * dt / 3600;
   problar(u, [1, 2, 3, 4, 5, 6].map(i => `${u}-IN-T${i}`), [-0.4, 0, 0.3, 0.5, -0.2, 0.1].map(x => o.T + x + gurultu(0.05)), 0);
   koy(`${u}-IN-C1`, o.co2); koy(`${u}-IN-RH1`, o.rh); koy(`${u}-IN-Q1`, 6000 * k); koy(`${u}-IN-F1`, o.f); koy(`${u}-IN-KW`, kw); koy(`${u}-IN-K1`, Math.floor(o.kwh));
@@ -152,7 +167,7 @@ function oda(u, dt, simdi) {
 
 function depo(u) {
   const d = durum[u] ||= { T: 2 };
-  d.T = yaklas(d.T, 2, 0.05) + gurultu(0.05);
+  d.T = yaklas(d.T, al(`${u}-PAR-T`) ?? 2, 0.05) + gurultu(0.05);
   problar(u, [`${u}-IN-T1`], [d.T], 0); koy(`${u}-IN-RH1`, 90 + gurultu(1));
 }
 
@@ -180,6 +195,7 @@ const vector = {
   getHoldingRegister: a => { kontrol('hr', a); return bellek.hr[a]; },
   setCoil: (a, v) => { kontrol('coil', a); bellek.coil[a] = v ? 1 : 0; },
   setRegister: (a, v) => { kontrol('hr', a); bellek.hr[a] = v & 0xffff; },
+  setRegisterArray: (a, v) => { for (let i = 0; i < v.length; i++) { kontrol('hr', a + i); bellek.hr[a + i] = v[i] & 0xffff; } },
 };
 
 haritaYukle();
@@ -190,7 +206,7 @@ setInterval(adim, 1000);
 const sunucu = new ModbusRTU.ServerTCP(vector, { host: '0.0.0.0', port: PORT, unitID: 255 });
 sunucu.on('socketError', e => console.log('Soket hatası:', e.message));
 sunucu.on('serverError', e => console.log('Sunucu hatası:', e.message));
-console.log(`Sahte PLC: Modbus TCP 0.0.0.0:${PORT}, hız ×${HIZ}${SIKI ? ', sıkı adres' : ''}`);
+console.log(`Sahte PLC: Modbus TCP 0.0.0.0:${PORT}, hız ×${HIZ}${SIKI ? ', sıkı adres' : ''}, kelime sırası ${SIRA}${PLC_AD ? ', PLC ' + PLC_AD : ''}`);
 
 /* ---------- arıza paneli (yalnız yerel) ---------- */
 http.createServer((req, res) => {

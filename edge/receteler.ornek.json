@@ -1,0 +1,323 @@
+{
+ "receteler": [
+  {
+   "ad": "Faz I · standart fermentasyon",
+   "sinif": "B",
+   "surum": 1,
+   "aciklama": "Bunker paneli etapları: dolum, üç fermentasyon, boşaltma. Süreler ve sıcaklıklar MAKOM ile teyit edilecek.",
+   "kaydeden": "şablon",
+   "zaman": 1797532415507,
+   "adimlar": [
+    {
+     "ad": "Dolum",
+     "saat": 24,
+     "rampa": false,
+     "degerler": {
+      "PAR-MOD": 0,
+      "PAR-FAN-HIZ": 100
+     }
+    },
+    {
+     "ad": "Fermentasyon 1",
+     "saat": 60,
+     "rampa": false,
+     "degerler": {
+      "PAR-MOD": 1,
+      "PAR-FAN-CALISMA": 5,
+      "PAR-FAN-DURMA": 25,
+      "PAR-FAN-HIZ": 100,
+      "PAR-T-HEDEF": 72,
+      "PAR-T-UST": 78,
+      "PAR-T-ALT": 60,
+      "PAR-O2-MIN": 8
+     }
+    },
+    {
+     "ad": "Fermentasyon 2",
+     "saat": 60,
+     "rampa": false,
+     "degerler": {
+      "PAR-MOD": 1,
+      "PAR-FAN-CALISMA": 5,
+      "PAR-FAN-DURMA": 25,
+      "PAR-FAN-HIZ": 100,
+      "PAR-T-HEDEF": 76,
+      "PAR-T-UST": 80,
+      "PAR-T-ALT": 65,
+      "PAR-O2-MIN": 8
+     }
+    },
+    {
+     "ad": "Fermentasyon 3",
+     "saat": 72,
+     "rampa": false,
+     "degerler": {
+      "PAR-MOD": 1,
+      "PAR-FAN-CALISMA": 5,
+      "PAR-FAN-DURMA": 25,
+      "PAR-FAN-HIZ": 100,
+      "PAR-T-HEDEF": 74,
+      "PAR-T-UST": 80,
+      "PAR-T-ALT": 65,
+      "PAR-O2-MIN": 8
+     }
+    },
+    {
+     "ad": "Boşaltma",
+     "saat": 0,
+     "rampa": false,
+     "degerler": {
+      "PAR-MOD": 2
+     }
+    }
+   ]
+  },
+  {
+   "ad": "Faz II · pastörizasyon ve kondisyon",
+   "sinif": "R",
+   "surum": 1,
+   "aciklama": "Isınma ≤1,5 °C/saat, 58–59 °C pastörizasyon, 47–48 °C kondisyon, ≤2 °C/saat soğutma. Değerler MAKOM ile teyit edilecek.",
+   "kaydeden": "şablon",
+   "zaman": 1797532415507,
+   "adimlar": [
+    {
+     "ad": "Dolum ve dengeleme",
+     "saat": 12,
+     "rampa": false,
+     "degerler": {
+      "PAR-ETAP": 1,
+      "PAR-T-KOMPOST": 48,
+      "PAR-T-HAVA-MIN": 40,
+      "PAR-T-HAVA-MAX": 50,
+      "PAR-TAZE-MIN": 10,
+      "PAR-TAZE-MAX": 40,
+      "PAR-FAN-HIZ": 60,
+      "PAR-O2-MIN": 12
+     }
+    },
+    {
+     "ad": "Isınma",
+     "saat": 8,
+     "rampa": true,
+     "degerler": {
+      "PAR-ETAP": 2,
+      "PAR-T-KOMPOST": 58,
+      "PAR-T-HAVA-MIN": 50,
+      "PAR-T-HAVA-MAX": 60,
+      "PAR-TAZE-MIN": 5,
+      "PAR-TAZE-MAX": 20
+     }
+    },
+    {
+     "ad": "Pastörizasyon",
+     "saat": 10,
+     "rampa": false,
+     "sayac": "{u}-IN-T[1-4] >= 57",
+     "degerler": {
+      "PAR-ETAP": 3,
+      "PAR-T-KOMPOST": 58.5,
+      "PAR-T-HAVA-MIN": 56,
+      "PAR-T-HAVA-MAX": 60,
+      "PAR-TAZE-MIN": 5,
+      "PAR-TAZE-MAX": 15
+     }
+    },
+    {
+     "ad": "Kondisyona iniş",
+     "saat": 8,
+     "rampa": true,
+     "degerler": {
+      "PAR-ETAP": 4,
+      "PAR-T-KOMPOST": 48,
+      "PAR-T-HAVA-MIN": 44,
+      "PAR-T-HAVA-MAX": 50,
+      "PAR-TAZE-MIN": 10,
+      "PAR-TAZE-MAX": 40
+     }
+    },
+    {
+     "ad": "Kondisyon",
+     "saat": 72,
+     "rampa": false,
+     "gecis": "{u}-IN-N1 < 8",
+     "degerler": {
+      "PAR-ETAP": 4,
+      "PAR-T-KOMPOST": 47,
+      "PAR-T-HAVA-MIN": 42,
+      "PAR-T-HAVA-MAX": 50,
+      "PAR-TAZE-MIN": 15,
+      "PAR-TAZE-MAX": 60,
+      "PAR-O2-MIN": 14
+     }
+    },
+    {
+     "ad": "Soğutma",
+     "saat": 12,
+     "rampa": true,
+     "degerler": {
+      "PAR-ETAP": 5,
+      "PAR-T-KOMPOST": 25,
+      "PAR-T-HAVA-MIN": 18,
+      "PAR-T-HAVA-MAX": 30,
+      "PAR-TAZE-MIN": 30,
+      "PAR-TAZE-MAX": 100
+     }
+    }
+   ]
+  },
+  {
+   "ad": "Yetiştirme · üç flush",
+   "sinif": "O",
+   "surum": 1,
+   "aciklama": "Faz III kompostla: toprak örtü miseli, şoklama, üç flush ve aralarında sulama. Değerler örnektir; MAKOM ile teyit edilecek.",
+   "kaydeden": "şablon",
+   "zaman": 1797532415507,
+   "adimlar": [
+    {
+     "ad": "Toprak örtü miseli (case run)",
+     "saat": 192,
+     "rampa": false,
+     "degerler": {
+      "PAR-ETAP": 1,
+      "PAR-HAVA-T": 23,
+      "PAR-KOMPOST-T": 26,
+      "PAR-RH": 95,
+      "PAR-CO2": 5000,
+      "PAR-FAN-MIN": 30,
+      "PAR-TAZE-MIN": 5
+     }
+    },
+    {
+     "ad": "Şoklama (pinning)",
+     "saat": 48,
+     "rampa": true,
+     "degerler": {
+      "PAR-ETAP": 2,
+      "PAR-HAVA-T": 18,
+      "PAR-KOMPOST-T": 22,
+      "PAR-RH": 92,
+      "PAR-CO2": 1200,
+      "PAR-FAN-MIN": 50,
+      "PAR-TAZE-MIN": 30
+     }
+    },
+    {
+     "ad": "1. flush",
+     "saat": 168,
+     "rampa": false,
+     "degerler": {
+      "PAR-ETAP": 3,
+      "PAR-HAVA-T": 17.5,
+      "PAR-RH": 88,
+      "PAR-CO2": 1000,
+      "PAR-FAN-MIN": 50,
+      "PAR-TAZE-MIN": 30
+     }
+    },
+    {
+     "ad": "Sulama arası",
+     "saat": 72,
+     "rampa": false,
+     "degerler": {
+      "PAR-ETAP": 4,
+      "PAR-HAVA-T": 18,
+      "PAR-RH": 90,
+      "PAR-CO2": 1200
+     }
+    },
+    {
+     "ad": "2. flush",
+     "saat": 168,
+     "rampa": false,
+     "degerler": {
+      "PAR-ETAP": 3,
+      "PAR-HAVA-T": 17.5,
+      "PAR-RH": 88,
+      "PAR-CO2": 1000
+     }
+    },
+    {
+     "ad": "Sulama arası",
+     "saat": 72,
+     "rampa": false,
+     "degerler": {
+      "PAR-ETAP": 4,
+      "PAR-HAVA-T": 18,
+      "PAR-RH": 90,
+      "PAR-CO2": 1200
+     }
+    },
+    {
+     "ad": "3. flush",
+     "saat": 144,
+     "rampa": false,
+     "degerler": {
+      "PAR-ETAP": 3,
+      "PAR-HAVA-T": 17.5,
+      "PAR-RH": 88,
+      "PAR-CO2": 1000
+     }
+    },
+    {
+     "ad": "Boşaltma ve temizlik",
+     "saat": 0,
+     "rampa": false,
+     "degerler": {
+      "PAR-ETAP": 5
+     }
+    }
+   ]
+  },
+  {
+   "ad": "Faz III · misel gelişimi (tünel)",
+   "sinif": "R",
+   "surum": 1,
+   "aciklama": "Tohumlanmış kompost tünelde; kompost 24–26 °C, 27 °C üstü alarm. Değerler MAKOM ile teyit edilecek.",
+   "kaydeden": "şablon",
+   "zaman": 1797532415507,
+   "adimlar": [
+    {
+     "ad": "Misel gelişimi",
+     "saat": 384,
+     "rampa": false,
+     "degerler": {
+      "PAR-ETAP": 6,
+      "PAR-T-KOMPOST": 25,
+      "PAR-T-HAVA-MIN": 18,
+      "PAR-T-HAVA-MAX": 24,
+      "PAR-TAZE-MIN": 5,
+      "PAR-TAZE-MAX": 30,
+      "PAR-FAN-HIZ": 50,
+      "PAR-O2-MIN": 14
+     }
+    },
+    {
+     "ad": "Boşaltma",
+     "saat": 0,
+     "rampa": false,
+     "degerler": {
+      "PAR-ETAP": 0
+     }
+    }
+   ]
+  },
+  {
+   "ad": "Soğuk depo",
+   "sinif": "S",
+   "surum": 1,
+   "aciklama": "Mantar depolama.",
+   "kaydeden": "şablon",
+   "zaman": 1797532415507,
+   "adimlar": [
+    {
+     "ad": "Depolama",
+     "saat": 0,
+     "rampa": false,
+     "degerler": {
+      "PAR-T": 2
+     }
+    }
+   ]
+  }
+ ]
+}

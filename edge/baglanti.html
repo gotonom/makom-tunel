@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MAKOM · Bağlantı ve harita</title>
+<link rel="stylesheet" href="/ortak.css">
+<style>
+#plcTb input{width:100%}#plcTb input.n{width:80px}
+.iki{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}@media (max-width:1100px){.iki{grid-template-columns:1fr}}
+.fark li{font-size:12.5px}
+</style>
+</head>
+<body>
+<header class="ust"></header>
+<main class="sayfa">
+  <div class="kart gizli" id="oneriKart"><h2>Sahada onay bekleyen değişiklikler <small>yazma açıkken buluttan gelen ve yazma kapısını değiştiren istekler</small></h2><div id="oneriler"></div></div>
+  <div class="kart"><h2>PLC bağlantıları <small id="pOzet"></small></h2>
+    <table class="t"><thead><tr><th>Ad</th><th>IP adresi</th><th>Port</th><th>Birim no</th><th>32 bit kelime sırası</th><th title="Bir okuma isteğinde en çok register (bazı PLC ve ağ geçitleri 100 veya daha az kabul eder)">İstekte en çok</th><th title="Register içindeki bitlerin numarası: Siemens DB'de .0 yüksek bayttadır">Bit sırası</th><th>Durum</th><th></th></tr></thead><tbody id="plcTb"></tbody></table>
+    <div class="satir" style="margin-top:10px">
+      <button class="btn ghost kucuk" id="plcEkle">PLC ekle</button>
+      <label>Adres tabanı <select id="taban"><option value="0">0 (protokol adresi)</option><option value="1">1 (Modicon, 1'den başlar)</option></select></label>
+      <label>Okuma aralığı <input id="aralik" class="n" style="width:80px" inputmode="numeric"> ms</label>
+      <span style="flex:1"></span>
+      <button class="btn ghost" id="dene">Bağlantıyı dene</button><button class="btn" id="kaydet">Kaydet ve bağlan</button>
+    </div>
+    <div id="pSonuc" style="margin-top:8px"></div>
+    <p class="ipucu">"Bağlantıyı dene" yeni ayarla geçici bir bağlantı açar, haritadaki ilk sinyali okur ve kapatır; çalışan bağlantıya dokunmaz. "Kaydet ve bağlan" önce dener, başarılıysa geçer; başarısızsa eski ayarlar korunur. Saha bilgisayarının kendi ağ ayarı (PLC ağında sabit IP) buradan değiştirilemez, kurulumda bir kez yapılır.</p>
+    <p class="ipucu" id="yazmaBilgi"></p></div>
+
+  <div class="iki">
+    <div class="kart"><h2>Adres yoklama <small>bir adresi okuyup bütün tip ve sıralarla gösterir (yalnız okur)</small></h2>
+      <div class="satir"><select id="yPlc"></select><select id="yAlan"><option value="">Adrese göre (30001 / 40001)</option><option value="HR">Holding (4x)</option><option value="IR">Input (3x)</option><option value="COIL">Coil (0x)</option><option value="DI">Discrete (1x)</option></select>
+        <input id="yAdres" placeholder="Adres: 101 veya 40101" style="width:170px"><label>Adet <input id="yAdet" value="2" style="width:50px"></label><button class="btn ghost" id="yBtn">Oku</button></div>
+      <div id="ySonuc" style="margin-top:8px"></div>
+      <p class="ipucu">PLC ekibiyle teyit için: bilinen bir değeri (ör. ekranda 17,1 °C görünen sıcaklık) okuyun; ham 171 ise ölçek 0,1. 32 bit değerde doğru sırayı dört seçenekten hangisinin anlamlı sayı verdiğine bakarak bulun.</p></div>
+    <div class="kart"><h2>Adres haritası <small id="hOzet"></small></h2>
+      <div id="hHata"></div>
+      <div class="satir"><button class="btn ghost" id="hIndir">Haritayı indir (CSV)</button><label class="btn ghost" style="display:inline-block">Dosya seç (CSV)<input type="file" id="hDosya" accept=".csv,.txt,text/csv" hidden></label><button class="btn" id="hYapistir">Yapıştır veya düzenle</button></div>
+      <p class="ipucu">PLC ekibinin listesi Excel'deyse: hücreleri seçip kopyalayın, "Yapıştır" alanına yapıştırın. Başlık satırı olmalı (Address, Data Type, Description gibi İngilizce başlıklar da tanınır). Yüklemeden önce fark ve hatalar gösterilir; eski harita yedeklenir.</p>
+      <h3>Yedekler</h3><div id="hYedek"><button class="btn ghost kucuk" id="hYedekGetir">Yedekleri göster</button></div></div>
+  </div>
+
+  <div class="kart"><h2>Değişiklik kaydı <small>bütün ayar, harita, reçete ve yazma değişiklikleri</small><span style="flex:1"></span><input type="search" id="dAra" placeholder="Ara (kişi, kod, ünite)"></h2>
+    <div style="max-height:520px;overflow:auto"><table class="t"><thead><tr><th>Zaman</th><th>Kim</th><th>Tür</th><th>Değişiklik</th></tr></thead><tbody id="dTb"></tbody></table></div>
+    <p class="ipucu">Tamamı saha bilgisayarında kayit/degisiklikler-AY.jsonl dosyasında. PLC ekranından yapılan parametre değişiklikleri de "PLC / HMI" olarak görünür.</p></div>
+</main>
+<script src="/ortak.js"></script>
+<script>
+(() => {
+const { $, esc } = M;
+const SIRA = { ABCD: 'ABCD · yüksek kelime önce', CDAB: 'CDAB · düşük kelime önce', BADC: 'BADC · bayt çevrik', DCBA: 'DCBA · ikisi de çevrik' };
+const DURUM = { bagli: ['Bağlı', 'e-ok'], baglanamadi: ['Bağlanamadı', 'e-bad'], koptu: ['Koptu', 'e-bad'], bekliyor: ['Bekleniyor', 'e-mut'] };
+let plcler = [], kirli = false;
+
+function plcCiz() {
+  const yon = M.rol('yonetici'), dis = yon ? '' : ' disabled';
+  $('plcTb').innerHTML = plcler.map((p, i) => `<tr data-i="${i}"><td><input data-f="ad" value="${esc(p.ad)}"${dis}></td><td><input data-f="host" value="${esc(p.host)}" placeholder="192.168.1.10"${dis}></td>
+    <td><input class="n" data-f="port" value="${p.port}" inputmode="numeric"${dis}></td><td><input class="n" data-f="birim_no" value="${p.birim_no}" inputmode="numeric"${dis}></td>
+    <td><select data-f="kelime_sirasi"${dis}>${Object.entries(SIRA).map(([k, v]) => `<option value="${k}"${k === p.kelime_sirasi ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
+    <td><input class="n" data-f="azami_register" value="${p.azami_register || 120}" inputmode="numeric" style="width:60px"${dis}></td>
+    <td><select data-f="bit_sirasi"${dis}><option value="lsb"${p.bit_sirasi !== 'siemens' ? ' selected' : ''}>0 = en düşük bit</option><option value="siemens"${p.bit_sirasi === 'siemens' ? ' selected' : ''}>Siemens (bayt çevrik)</option></select></td>
+    <td class="pd"></td><td>${yon && plcler.length > 1 ? '<button class="btn ghost kucuk" data-sil>Kaldır</button>' : ''}</td></tr>`).join('');
+  $('plcTb').querySelectorAll('input,select').forEach(x => x.oninput = () => { kirli = true; oku(); });
+  $('plcTb').querySelectorAll('[data-sil]').forEach(b => b.onclick = () => { oku(); plcler.splice(+b.closest('tr').dataset.i, 1); kirli = true; plcCiz(); });
+  ['plcEkle', 'dene', 'kaydet', 'taban', 'aralik'].forEach(id => { $(id).disabled = !yon; });
+  durumCiz();
+}
+function oku() {
+  $('plcTb').querySelectorAll('tr[data-i]').forEach(tr => { const p = plcler[+tr.dataset.i]; tr.querySelectorAll('[data-f]').forEach(x => { p[x.dataset.f] = ['port', 'birim_no', 'azami_register'].includes(x.dataset.f) ? +x.value : x.value.trim(); }); });
+}
+function durumCiz() {
+  const pd = M.durum.plcDurum || [];
+  $('plcTb').querySelectorAll('tr[data-i]').forEach(tr => {
+    const p = plcler[+tr.dataset.i], d = pd.find(x => x.ad === p.ad);
+    tr.querySelector('.pd').innerHTML = d ? `<span class="etiket ${(DURUM[d.durum] || ['', 'e-mut'])[1]}" title="${esc(d.hata || '')}">${(DURUM[d.durum] || [d.durum])[0]}</span> <span class="ipucu">${d.turMs != null ? d.turMs + ' ms' : ''}</span>${d.hata ? `<div class="ipucu" style="color:var(--crit)">${esc(d.hata)}</div>` : ''}` : '<span class="ipucu">kaydedilmedi</span>';
+  });
+  const A = M.durum.ayar;
+  $('pOzet').textContent = A.panelden ? 'panelden girilen ayar' : 'ayarlar.json';
+  $('yazmaBilgi').innerHTML = `Yazma: <b>${A.yazma ? 'AÇIK' : 'kapalı (salt okunur)'}</b>. Bu anahtar buradan değişmez; yalnız saha bilgisayarında açılır.${(A.ortamGecti || []).length ? ` · Servis ${A.ortamGecti.map(esc).join(', ')} ortam değişkeniyle başlatılmış: yeniden başlatılırsa o değer buradaki ayarın önüne geçer.` : ''}`;
+}
+function ayarAl() {
+  const A = M.durum.ayar;
+  plcler = (A.plcler && A.plcler.length ? A.plcler : [A.plc]).map(p => ({ ad: p.ad || 'ana', host: p.host, port: p.port, birim_no: p.birim_no, kelime_sirasi: p.kelime_sirasi || 'ABCD', azami_register: p.azami_register || 120, bit_sirasi: p.bit_sirasi || 'lsb' }));
+  $('taban').value = String(A.adres_tabani); $('aralik').value = A.okuma_araligi_ms; kirli = false; plcCiz();
+  const y = $('yPlc').value; $('yPlc').innerHTML = (A.plcler || [A.plc]).map(p => `<option${p.ad === y ? ' selected' : ''}>${esc(p.ad || 'ana')}</option>`).join('');
+}
+$('plcEkle').onclick = () => { oku(); plcler.push({ ad: `plc${plcler.length + 1}`, host: '', port: 502, birim_no: 1, kelime_sirasi: 'ABCD', azami_register: 120, bit_sirasi: 'lsb' }); kirli = true; plcCiz(); };
+const govde = mod => ({ plcler, adres_tabani: +$('taban').value, okuma_araligi_ms: +$('aralik').value, mod });
+function sonucCiz(j) {
+  $('pSonuc').innerHTML = `${j.hata ? `<p class="mesaj bad">${esc(j.hata)}</p>` : ''}${(j.sonuclar || []).map(s => `<div class="satir"><span class="etiket ${s.ok ? (s.uyari ? 'e-warn' : 'e-ok') : 'e-bad'}">${esc(s.ad)}: ${s.ok ? (s.uyari ? 'bağlandı, uyarı' : 'başarılı') : 'başarısız'}</span> ${esc(s.mesaj)}${s.ms != null ? ` <span class="ipucu">(${s.ms} ms)</span>` : ''}</div>`).join('')}${j.tamam ? '<p class="mesaj ok">Kaydedildi; servis yeni ayarla bağlanıyor.</p>' : ''}${j.onayBekliyor ? `<p class="mesaj">${esc(j.mesaj)}</p>` : ''}`;
+}
+$('dene').onclick = async () => { oku(); $('pSonuc').textContent = 'Deneniyor (en çok birkaç saniye)…'; const r = await M.komut('baglanti', govde('dene'), { sessiz: true }); sonucCiz(r.j); };
+$('kaydet').onclick = async () => {
+  oku();
+  if (!await M.kutu({ baslik: 'Bağlantı ayarları değişsin mi?', govde: `<p>${plcler.map(p => `<b>${esc(p.ad)}</b> ${esc(p.host)}:${p.port}, birim ${p.birim_no}, ${p.kelime_sirasi}`).join('<br>')}<br>Adres tabanı ${$('taban').value}, okuma ${$('aralik').value} ms</p><p class="ipucu">Önce denenir; başarısızsa eski ayarlar korunur. Başarılıysa servis eski bağlantıları kapatıp yenilerine geçer (birkaç saniye veri boşluğu olur).</p>`, dugmeler: [{ etiket: 'Vazgeç', sinif: 'ghost', deger: false }, { etiket: 'Dene ve kaydet', deger: true }] })) return;
+  $('pSonuc').textContent = 'Deneniyor…';
+  let r = await M.komut('baglanti', govde('uygula'), { sessiz: true }); sonucCiz(r.j);
+  if (r.kod === 409 && await M.kutu({ baslik: 'Deneme başarısız. Yine de kaydedilsin mi?', govde: '<p>PLC henüz açık değilse veya ağ hazır değilse kaydedebilirsiniz; servis bu adrese bağlanmayı denemeye devam eder. Bu sürede o PLC\'nin değerleri okunmaz.</p>', dugmeler: [{ etiket: 'Hayır, eski ayarla devam', sinif: 'ghost', deger: false }, { etiket: 'Yine de kaydet', sinif: 'tehlike', deger: true }] })) {
+    r = await M.komut('baglanti', { ...govde('uygula'), zorla: true }, { sessiz: true }); sonucCiz(r.j);
+  }
+  if (r.ok) kirli = false;
+};
+
+/* ---------- yoklama ---------- */
+$('yBtn').onclick = async () => {
+  $('ySonuc').textContent = 'Okunuyor…';
+  const r = await M.komut('yokla', { plc: $('yPlc').value, alan: $('yAlan').value, adres: $('yAdres').value, adet: +$('yAdet').value }, { sessiz: true });
+  if (!r.ok) { $('ySonuc').innerHTML = `<p class="mesaj bad">${esc(r.j.hata)}</p>`; return; }
+  const j = r.j;
+  if (j.bitler) { $('ySonuc').innerHTML = `<p>Protokol adresi ${j.protokol}: ${j.bitler.map((b, i) => `<span class="etiket ${b ? 'e-ok' : 'e-mut'}">${j.protokol + i}: ${b}</span>`).join(' ')}</p>`; return; }
+  $('ySonuc').innerHTML = `<table class="t"><thead><tr><th>Protokol adresi</th><th class="num">Ham (uint16)</th><th class="num">int16</th><th class="num">hex</th><th class="num">×0,1</th></tr></thead><tbody>${j.ham.map((h, i) => `<tr><td>${j.protokol + i}</td><td class="num">${h}</td><td class="num">${j.int16[i]}</td><td class="num kod">${j.hex[i]}</td><td class="num">${(j.int16[i] / 10).toLocaleString('tr-TR')}</td></tr>`).join('')}</tbody></table>
+    ${j.siralar ? `<h3>İlk iki kelime 32 bit olarak</h3><table class="t"><thead><tr><th>Sıra</th><th class="num">uint32</th><th class="num">int32</th><th class="num">float32 (REAL)</th></tr></thead><tbody>${Object.entries(j.siralar).map(([k, v]) => `<tr${k === j.sira ? ' style="background:#eef3ff"' : ''}><td>${SIRA[k]}${k === j.sira ? ' · şu anki ayar' : ''}</td><td class="num">${v.uint32}</td><td class="num">${v.int32}</td><td class="num">${Number.isFinite(v.float32) ? v.float32.toLocaleString('tr-TR', { maximumFractionDigits: 4 }) : '—'}</td></tr>`).join('')}</tbody></table>` : ''}`;
+};
+
+/* ---------- harita ---------- */
+function haritaCiz() {
+  const H = M.durum.harita;
+  $('hOzet').textContent = `${H.dosya} · ${H.sinyaller.length} sinyal · ${H.istek} okuma isteği${H.yuklendi ? ' · ' + M.tarih(H.yuklendi) : ''}`;
+  const h = [...(H.hatalar || []).map(x => ['bad', x]), ...(H.uyarilar || []).map(x => ['warn', x]), ...(H.plcUyari ? [['warn', H.plcUyari]] : [])];
+  $('hHata').innerHTML = h.length ? `<details class="bant ${h.some(x => x[0] === 'bad') ? 'bad' : 'warn'}" style="border-radius:8px;margin-bottom:8px"><summary>${(H.hatalar || []).length} hatalı satır, ${h.length - (H.hatalar || []).length} uyarı</summary><ul>${h.slice(0, 50).map(x => `<li>${esc(x[1])}</li>`).join('')}</ul></details>` : '';
+  $('hYapistir').disabled = !M.rol('yonetici'); $('hDosya').disabled = !M.rol('yonetici'); $('hIndir').disabled = !M.rol('operator');
+}
+const indir = (metin, ad) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + metin], { type: 'text/csv;charset=utf-8' })); a.download = ad; a.click(); };
+$('hIndir').onclick = async () => { const r = await M.komut('harita-indir', {}); if (r.ok) indir(r.j.csv, r.j.dosya); };
+$('hDosya').onchange = async e => { const f = e.target.files[0]; if (!f) return; const buf = await f.arrayBuffer(); let t = new TextDecoder('utf-8').decode(buf); if (t.includes('�')) t = new TextDecoder('windows-1254').decode(buf); e.target.value = ''; haritaEditor(t); };
+$('hYapistir').onclick = async () => { const r = await M.komut('harita-indir', {}); haritaEditor(r.ok ? r.j.csv : ''); };
+function haritaEditor(metin) {
+  const d = document.createElement('div');
+  d.innerHTML = `<p class="ipucu">Excel'den kopyalayıp yapıştırın ya da düzenleyin. "Kontrol et" yüklemeden ne değişeceğini gösterir.</p><textarea id="hMetin" rows="16">${esc(metin)}</textarea><div id="hSonuc" style="margin-top:8px"></div>`;
+  const dene = async (mod, zorla) => {
+    const x = await M.komut('harita', { csv: d.querySelector('#hMetin').value, mod, zorla }, { sessiz: true }), j = x.j, s = j.sayilar || {};
+    d.querySelector('#hSonuc').innerHTML = `${j.tamam ? `<p class="mesaj ok">Yüklendi${j.yedek ? `; eski harita yedeklendi (${esc(j.yedek)})` : ''}.</p>` : ''}${j.hata && !j.tamam ? `<p class="mesaj bad">${esc(j.hata)}</p>` : ''}
+      ${j.sinyal != null ? `<p><b>${j.sinyal}</b> sinyal · ${s.eklenen} yeni · ${s.degisen} değişen · ${s.silinen} silinen · okuma isteği: ${(j.okuma || []).map(o => `${esc(o.ad)} ${o.istek}`).join(', ')}${(j.tanimsizPlc || []).length ? ` · <b style="color:var(--crit)">tanımsız PLC: ${j.tanimsizPlc.map(esc).join(', ')}</b>` : ''}</p>` : ''}
+      ${(j.hatalar || []).length ? `<details open><summary class="mesaj bad">${j.hatalar.length} hatalı satır (yüklenirse atlanır)</summary><pre class="kutu">${j.hatalar.slice(0, 100).map(esc).join('\n')}</pre></details>` : ''}
+      ${(j.uyarilar || []).length ? `<details><summary>${j.uyarilar.length} uyarı</summary><pre class="kutu">${j.uyarilar.map(esc).join('\n')}</pre></details>` : ''}
+      ${(j.degisen || []).length ? `<details><summary>Değişenler</summary><ul class="fark">${j.degisen.slice(0, 200).map(x => `<li><span class="kod">${esc(x.kod)}</span>: ${x.alanlar.map(a => `${esc(a.alan)} ${esc(a.eski)} → <b>${esc(a.yeni)}</b>`).join(', ')}</li>`).join('')}</ul></details>` : ''}
+      ${(j.eklenen || []).length ? `<details><summary>Yeni sinyaller</summary><p class="kod" style="white-space:normal">${j.eklenen.map(esc).join(', ')}</p></details>` : ''}
+      ${(j.silinen || []).length ? `<details><summary style="color:var(--crit)">Silinecek sinyaller (${j.silinen.length})</summary><p class="kod" style="white-space:normal">${j.silinen.map(esc).join(', ')}</p></details>` : ''}`;
+    return x;
+  };
+  M.kutu({ baslik: 'Adres haritası', govde: d, dugmeler: [{ etiket: 'Kapat', sinif: 'ghost', deger: null }] });
+  const alt = d.closest('dialog').querySelector('.alt');
+  const b1 = document.createElement('button'); b1.className = 'btn ghost'; b1.textContent = 'Kontrol et'; b1.onclick = () => dene('dene');
+  const b2 = document.createElement('button'); b2.className = 'btn'; b2.textContent = 'Yükle'; b2.onclick = async () => {
+    const k = await dene('dene'); if (!k.ok) return;
+    if (k.j.sayilar && k.j.sayilar.silinen > 20 && !confirm(`${k.j.sayilar.silinen} sinyal haritadan silinecek. Emin misiniz?`)) return;
+    const x = await dene('uygula'); if (x.kod === 409 && confirm('Hatalı satırlar atlanarak yüklensin mi?')) dene('uygula', true);
+  };
+  alt.prepend(b1); alt.append(b2);
+  if (metin) dene('dene');
+}
+$('hYedekGetir').onclick = async () => {
+  const r = await M.komut('harita-yedekler', {}); if (!r.ok) return;
+  const yon = M.rol('yonetici');
+  $('hYedek').innerHTML = r.j.yedekler.length ? `<table class="t"><tbody>${r.j.yedekler.map(y => `<tr><td class="kod">${esc(y.dosya)}</td><td class="num">${Math.round(y.boyut / 1024)} KB</td><td>${yon ? `<button class="btn ghost kucuk" data-y="${esc(y.dosya)}">Geri yükle</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="yok">Yedek yok (ilk yüklemede oluşur).</p>';
+  $('hYedek').querySelectorAll('[data-y]').forEach(b => b.onclick = async () => {
+    if (!await M.kutu({ baslik: 'Bu yedek geri yüklensin mi?', govde: `<p class="kod">${esc(b.dataset.y)}</p><p class="ipucu">Şu anki harita da yedeklenir.</p>`, dugmeler: [{ etiket: 'Vazgeç', sinif: 'ghost', deger: false }, { etiket: 'Geri yükle', deger: true }] })) return;
+    const x = await M.komut('harita-geri', { dosya: b.dataset.y }); if (x.ok) M.tost('Harita geri yüklendi', 'ok');
+  });
+};
+
+/* ---------- değişiklik kaydı ---------- */
+const TUR = { not: 'Not', oneri: 'Sahada onay', yazma: 'Yazma', parametre: 'PLC / HMI', baglanti: 'Bağlantı', harita: 'Harita', kurallar: 'Alarm kuralı', recete: 'Reçete', program: 'Program', uzaktan: 'Uzaktan kontrol' };
+function degCiz() {
+  const q = $('dAra').value.trim().toLocaleLowerCase('tr');
+  const l = (M.durum.degisiklikler.liste || []).filter(d => !q || `${d.kim} ${d.mesaj} ${d.kod || ''}`.toLocaleLowerCase('tr').includes(q));
+  $('dTb').innerHTML = l.length ? l.map(d => `<tr><td style="white-space:nowrap">${M.tarih(d.t)}</td><td>${esc(d.kim)}${d.kaynak === 'bulut' ? ' <span class="etiket e-navy">bulut</span>' : ''}</td><td><span class="etiket e-mut">${TUR[d.tur] || esc(d.tur)}</span></td><td>${esc(d.mesaj)}</td></tr>`).join('') : '<tr><td colspan="4" class="yok">Kayıt yok.</td></tr>';
+}
+$('dAra').oninput = degCiz;
+
+function oneriCiz() {
+  const l = M.durum.oneriler || [], yerel = !!M.durum.ben.yerel;
+  $('oneriKart').classList.toggle('gizli', !l.length);
+  $('oneriler').innerHTML = l.map(o => `<div class="bant warn" style="border-radius:8px;margin-bottom:8px"><b>${esc(o.tur)}</b> · ${esc(o.kim)} · ${M.tarih(o.t)}<ul style="margin:6px 0">${o.etki.map(e => `<li>${esc(e)}</li>`).join('')}</ul>
+    ${yerel ? `<button class="btn" data-onay="${esc(o.id)}">Onayla ve uygula</button> <button class="btn ghost" data-red="${esc(o.id)}">Reddet</button>` : '<span class="ipucu">Sahadaki bilgisayarda bu sayfadan onaylanır (24 saat içinde).</span>'}</div>`).join('');
+  $('oneriler').querySelectorAll('[data-onay]').forEach(b => b.onclick = async () => { const r = await M.komut('oneri-karar', { id: b.dataset.onay, karar: 'onay' }); if (r.ok) M.tost('Onaylandı ve uygulandı', 'ok'); });
+  $('oneriler').querySelectorAll('[data-red]').forEach(b => b.onclick = () => M.komut('oneri-karar', { id: b.dataset.red, karar: 'red' }));
+}
+M.basla({
+  oneriler() { oneriCiz(); },
+  kur() { if (!kirli) ayarAl(); else durumCiz(); haritaCiz(); degCiz(); oneriCiz(); },
+  degerler() { durumCiz(); },
+  degisiklik() { degCiz(); },
+});
+})();
+</script>
+</body>
+</html>

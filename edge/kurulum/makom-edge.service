@@ -1,0 +1,23 @@
+# Linux (systemd) endüstriyel bilgisayar için. Kurulum:
+#   sudo cp makom-edge.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now makom-edge
+# Yol ve kullanıcıyı bilgisayara göre düzeltin. Günlük: journalctl -u makom-edge -f
+[Unit]
+Description=MAKOM edge servisi (PLC Modbus TCP, alarm, reçete, bulut bağlantısı)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=makom
+WorkingDirectory=/opt/makom-tunel/edge
+ExecStart=/usr/bin/node servis.js
+# Yazma yalnız PLC ekibi watchdog ve sınırları kurduktan sonra açılır:
+# Environment=YAZMA=acik
+Restart=always
+RestartSec=5
+# çökme döngüsünde bile denemeyi bırakma
+StartLimitIntervalSec=0
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

@@ -2,3 +2,7 @@ node_modules/
 .DS_Store
 edge/kayit/
 edge/ayarlar.yerel.json
+edge/veri/
+edge/*.bak
+edge/*.tmp
+edge/*.bozuk-*
