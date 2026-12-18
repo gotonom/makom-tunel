@@ -11,7 +11,7 @@ Kontrol PLC'de kalır. Bu sistem PLC'yi okur, alarmları değerlendirir, reçete
 | `alarm.js` | Alarm kuralları ve alarm motoru (onay, rafa kaldırma, ünite blokajı, geçmiş) |
 | `recete.js` | Reçeteler (sürümlü) ve program yürütücü (adımlar, rampa, sayım ve geçiş koşulları) |
 | `kalici.js` | Elektrik kesilse de yarım kalmayan dosya yazma, bozuk dosyayı saklayıp yedekten açma |
-| `kurulum/` | Servisin çökünce ve açılışta kendiliğinden başlaması: Linux `makom-edge.service`, Windows `windows-hizmet.md` (NSSM) |
+| `kurulum/` | Servisin çökünce ve açılışta kendiliğinden başlaması: Linux `makom-edge.service`, Windows `windows-hizmet.md` (NSSM), macOS `macos/` (launchd hizmeti `bash kurulum/macos/hizmet-kur.sh` yönetici olarak; bulut anahtarı `bash kurulum/macos/bulut-anahtari.sh`, yenisini üretmek için `--yeni`; günlük `~/Library/Logs/makom-edge.log`) |
 | `adres-haritasi.csv` | Sinyal listesi. **PLC ekibinin listesi gelince değişen dosya** |
 | `alarm-kurallari.csv` | Alarm kuralları (eşikler MAKOM ile gözden geçirilecek) |
 | `receteler.ornek.json` | İlk açılışta yüklenen örnek reçeteler |
