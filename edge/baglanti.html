@@ -30,6 +30,12 @@
     <p class="ipucu">"Bağlantıyı dene" yeni ayarla geçici bir bağlantı açar, haritadaki ilk sinyali okur ve kapatır; çalışan bağlantıya dokunmaz. "Kaydet ve bağlan" önce dener, başarılıysa geçer; başarısızsa eski ayarlar korunur. Saha bilgisayarının kendi ağ ayarı (PLC ağında sabit IP) buradan değiştirilemez, kurulumda bir kez yapılır.</p>
     <p class="ipucu" id="yazmaBilgi"></p></div>
 
+  <div class="kart" id="agKart" hidden><h2>PLC ağı <small id="agOzet"></small></h2>
+    <p id="agBilgi"></p>
+    <div id="agPlc"></div>
+    <div id="agCihaz"></div>
+    <p class="ipucu">Saha bilgisayarının Ethernet'ini gösterir: kablo takılı mı, hangi adreste, PLC aynı ağda mı ve ping'e yanıt veriyor mu. Ağı taramaz; yalnız ayarlı PLC adresine 10 saniyede bir ping atar ve bilgisayarın o ağda gördüğü cihazları listeler. Ethernet adresi buradan değiştirilemez.</p></div>
+
   <div class="iki">
     <div class="kart"><h2>Adres yoklama <small>bir adresi okuyup bütün tip ve sıralarla gösterir (yalnız okur)</small></h2>
       <div class="satir"><select id="yPlc" aria-label="PLC"></select><select id="yAlan" aria-label="Alan"><option value="HR">Holding (4x)</option><option value="">Adrese göre (30001 / 40001)</option><option value="IR">Input (3x)</option><option value="COIL">Coil (0x)</option><option value="DI">Discrete (1x)</option></select>
@@ -72,7 +78,20 @@ function plcCiz() {
 function oku() {
   $('plcTb').querySelectorAll('tr[data-i]').forEach(tr => { const p = plcler[+tr.dataset.i]; tr.querySelectorAll('[data-f]').forEach(x => { p[x.dataset.f] = ['port', 'birim_no', 'azami_register'].includes(x.dataset.f) ? +x.value : x.value.trim(); }); });
 }
+function agCiz() {
+  const g = M.durum.ag, k = $('agKart');
+  if (!g || !g.destek) { k.hidden = true; return; }
+  k.hidden = false;
+  const et = (ok, a, b) => `<span class="etiket ${ok ? 'e-ok' : 'e-bad'}">${ok ? a : b}</span>`;
+  $('agOzet').textContent = g.zaman ? `${g.arayuz} · ${M.saat(g.zaman)}` : g.arayuz;
+  $('agBilgi').innerHTML = `Kablo ${!g.var ? 'arayüz yok' : et(g.kablo, 'takılı', 'takılı değil')}${g.hiz ? ` <span class="ipucu">${esc(g.hiz)}</span>` : ''} · Bilgisayarın adresi <span class="kod">${g.adres ? `${esc(g.adres)} / ${esc(g.maske)}` : '—'}</span> · MAC <span class="kod">${esc(g.mac || '—')}</span>`;
+  $('agPlc').innerHTML = (g.plcler || []).map(p => `<p><b>${esc(p.ad)}</b> <span class="kod">${esc(p.host)}</span> ${!g.adres ? '' : et(p.ayniAg, 'aynı ağda', 'farklı ağda')} ${p.ping == null ? '' : et(p.ping, `ping ${p.ms != null ? p.ms + ' ms' : 'var'}`, 'ping yok')}</p>`).join('')
+    + (g.not ? `<p class="mesaj bad">${esc(g.not)}</p>` : '');
+  const c = g.cihazlar || [];
+  $('agCihaz').innerHTML = c.length ? `<h3>Bu ağda görülen cihazlar</h3><table class="tablo"><tbody>${c.map(x => `<tr><td class="kod">${esc(x.ip)}</td><td class="kod">${esc(x.mac)}</td><td>${x.plc ? `PLC ${esc(x.plc)}` : ''}</td></tr>`).join('')}</tbody></table>` : '';
+}
 function durumCiz() {
+  agCiz();
   const pd = M.durum.plcDurum || [];
   $('plcTb').querySelectorAll('tr[data-i]').forEach(tr => {
     const p = plcler[+tr.dataset.i], d = pd.find(x => x.ad === p.ad);

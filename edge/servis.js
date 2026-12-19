@@ -21,6 +21,7 @@ const { Receteler, sinifAl } = require('./recete');
 const K = require('./kalici');
 const U = require('./uretim');
 const { Aktarim } = require('./aktarim');
+const { Ag } = require('./ag');
 
 const DIZIN = __dirname;
 const VERI = path.resolve(DIZIN, process.env.VERI_DIZINI || 'veri');
@@ -952,11 +953,13 @@ if (BULUT && EDGE_TOKEN) {
 }
 
 /* ---------- durum ---------- */
+// PLC ağı (Ethernet kablosu, adres, PLC ping): Bağlantı sayfasındaki kart ve olay kaydı için
+const ag = new Ag({ arayuz: process.env.AG_ARAYUZU || ayar.ag_arayuzu || 'en0', plcler: () => ayar.plcler, olay });
 function anlikDurum() {
   const d = {};
   for (const [k, v] of degerler) d[k] = [v.deger, v.ham, v.kalite, v.degisti, v.hata || ''];
   return { t: Date.now(), baglanti: toplamBaglanti(), plcDurum: plcler.map(p => ({ ad: p.ad, host: p.host, port: p.port, birim_no: p.birim_no, kelime_sirasi: p.sira, ...p.baglanti })),
-    d, yazmalar: Object.fromEntries(yazmalar), programlar: recete.ozet(), alarmSayisi: alarmSayisi() };
+    d, yazmalar: Object.fromEntries(yazmalar), programlar: recete.ozet(), alarmSayisi: alarmSayisi(), ag: ag.ozet() };
 }
 function alarmSayisi() { const a = [...alarm.aktif.values()].filter(x => !x.raf); return { toplam: a.length, onaysiz: a.filter(x => !x.onay).length, kritik: a.filter(x => x.oncelik === 'kritik' && x.durum === 'aktif').length }; }
 function ayarOzet() {
@@ -1032,6 +1035,7 @@ http.createServer(async (req, res) => {
     return dosyaGonder(res, path.join(DOCS, ad.endsWith('.html') || ad.startsWith('og') ? ad : ad + '.html'));
   } catch (e) { if (!res.headersSent) json(res, 400, { hata: e.message }); }
 }).listen(ayar.http_port, ayar.http_adres || '127.0.0.1', () => {
+  ag.basla();
   olay('bilgi', `Servis açık: http://${ayar.http_adres || '127.0.0.1'}:${ayar.http_port}/sinyaller · ${ayar.yazma ? 'YAZMA AÇIK' : 'salt okunur'} · PLC: ${ayar.plcler.map(p => `${p.ad} ${p.host}:${p.port}`).join(', ')}${panelAyar ? ' (panelden girilen ayar)' : ''}`);
   if (ortamGecti.length && panelAyar) olay('uyari', `${ortamGecti.join(', ')} ortam değişkeni panelden girilen bağlantı ayarının önüne geçti`);
 });

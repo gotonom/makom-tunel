@@ -132,6 +132,21 @@ node kullanici.js ata yonetici
 
 Şifreyi sorar, `ad:rol:scrypt$…` satırı üretir; birden çok kullanıcı `;` ile ayrılıp `PANEL_KULLANICILAR`'a konur. Roller: **izleyici** (görür), **operatör** (parametre ve hedef yazar, program yönetir, alarm onaylar), **yönetici** (+ PLC bağlantısı, harita, alarm kuralları, reçete kaydı).
 
+## PLC ağı kartı
+
+Bağlantı sayfasındaki "PLC ağı" kartı saha bilgisayarının Ethernet'ini gösterir (`ag.js`, yalnız macOS): kablo takılı mı, hız, bilgisayarın adresi, ayarlı PLC aynı ağda mı ve ping'e yanıt veriyor mu, o ağda görülen cihazlar. Yönetici yetkisi istemez ve ağı taramaz; yalnız ayarlı PLC adresine 10 saniyede bir ping atar. Kablo takılıp çıkınca ve PLC yanıtı değişince olay kaydına yazar. Arayüz `en0` değilse `ayarlar.json` içinde `"ag_arayuzu"` ya da `AG_ARAYUZU` ortam değişkeni.
+
+## Saha bilgisayarını güncelleme
+
+Saha Mac mini'sinde `~/makom` bir git deposudur; kaynağı aynı bilgisayardaki `~/makom.git` (GitHub anahtarı sahada durmaz). Ofisten Tailscale üzerinden:
+
+```bash
+git push saha main                                   # saha = ssh://makom@<tailscale adresi>/~/makom.git
+ssh makom@<tailscale adresi> 'cd ~/makom && git pull --ff-only && pkill -f "node servis.js"'   # launchd servisi yeniden başlatır
+```
+
+`edge/adres-haritasi.csv` sahada panelden yüklenen gerçek haritadır ve git'te "skip-worktree" işaretlidir; güncelleme ona dokunmaz.
+
 ## Sinyal doğrulama (loop check)
 
 `/sinyaller` ekranında PLC'den gelen ham değer değişen satır sarı yanıp söner. PLC ekibiyle birlikte:
