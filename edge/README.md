@@ -58,7 +58,7 @@ Yerel panelde (saha bilgisayarı, `127.0.0.1`) giriş yoktur; her şey "saha" ad
 
 ## Adres haritası sütunları
 
-`kod;aciklama;alan;adres;tip;olcek;ofset;birim;yazma;min;max;geri_bildirim;adim;grup;plc;kart_kanal`
+`kod;aciklama;alan;adres;tip;olcek;ofset;birim;yazma;min;max;geri_bildirim;adim;grup;plc;kart_kanal;secenekler`
 
 - **Başlıklar** İngilizce de olabilir: Tag/Name, Address, Data Type, Description, Scale, Unit, Access (R/RW)… Ayraç `;`, `,` veya sekme (Excel'den kopyala-yapıştır sekmeyle gelir).
 - **alan:** Coil, DI, IR, HR (0x/1x/3x/4x da olur). Adres `30101`/`40001` gibi yazıldıysa alan boş bırakılabilir; ilk hane alanı söyler.
@@ -68,6 +68,8 @@ Yerel panelde (saha bilgisayarı, `127.0.0.1`) giriş yoktur; her şey "saha" ad
 - **yazma:** boş = salt okunur; `evet` (RW) = panelden yazılabilir, **min ve max zorunlu**; `servis` = yalnız servis yazar (watchdog, uzaktan kontrol isteği).
 - **geri_bildirim:** PLC'nin "uyguladığım değer" sinyali; yoksa yazılan register geri okunarak doğrulanır.
 - **adim:** elle yazmada bir seferde en çok değişim (ör. sıcaklık hedefi 2 °C).
+- **secenekler:** register 0/1 ya da aralık değil kod taşıyorsa izinli değerler ve adları, `2=Çalıştır|6=Durdur` gibi. Yazılabilir satırda yalnız bu değerler yazılır (min, max, adım boş kalır); Sinyaller sayfası sayı kutusu yerine düğme gösterir. Ölçek 1 olmalı.
+- MAKOM'un gerçek PLC haritası `haritalar/makom-plc-2026-12-19.csv` dosyasındadır; `adres-haritasi.csv` simülasyon şablonudur.
 - **grup:** dolu satırlar Ayarlar sayfasında o başlık altında parametre olarak görünür.
 - **plc:** birden çok PLC varsa bağlantı ayarındaki adı; boş = ilk PLC.
 

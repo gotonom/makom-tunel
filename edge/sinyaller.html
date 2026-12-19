@@ -112,7 +112,7 @@ const tur = s => /-PAR-/.test(s.kod) ? 'par' : s.alan === 'di' || s.bit != null 
 const TUR_AD = { di: 'DI', do: 'DO', ai: 'AI', ao: 'AO', par: 'PAR' };
 const once = t => { if (!t) return '—'; const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s} sn` : s < 3600 ? `${Math.floor(s / 60)} dk` : s < 86400 ? `${Math.floor(s / 3600)} sa` : `${Math.floor(s / 86400)} gün`; };
 // textContent için (birim kaçırılmadan)
-const yazi = (v, s) => M.fmt(v, s, true) + (s.birim && s.birim !== 'bit' ? ' ' + s.birim : '');
+const yazi = (v, s) => { if (s.secenek) { const o = s.secenek.find(x => x.v === v); return o ? `${o.ad} (${v})` : `${v} · tanımsız kod`; } return M.fmt(v, s, true) + (s.birim && s.birim !== 'bit' ? ' ' + s.birim : ''); };
 // ölçek çubuğu: min–max varsa ona göre, yoksa birime göre makul aralık
 function aralik(s) {
   if (s.min != null && s.max != null && s.max > s.min) return [s.min, s.max];
@@ -270,14 +270,15 @@ function ac(kod, sessiz) {
   const s = r.s, yazilir = yaz && s.yazma === 'evet';
   $('cKod').textContent = s.kod; $('cAc').textContent = s.aciklama;
   $('cGov').innerHTML = `<div class="buyuk-deger" id="cDeg">—</div><div id="cKal"></div>
-    ${yazilir ? `<h4>Hedef yaz</h4><div class="yazkutu"><input id="cYaz" inputmode="decimal" placeholder="${s.min ?? ''}–${s.max ?? ''}" aria-label="Yeni değer"><span>${esc(s.birim)}</span><button class="btn" id="cYazBtn">Yaz</button></div><div class="mesaj" id="cYazM"></div><p class="ipucu">Aralık ${s.min ?? '—'}–${s.max ?? '—'}${s.adim ? ` · bir seferde en çok ${s.adim}` : ''}. Değer PLC'ye yazılır ve geri okunarak doğrulanır.</p>` : ''}
+    ${yazilir && s.secenek ? `<h4>Komut gönder</h4><div class="yazkutu" id="cSec">${s.secenek.map(o => `<button class="btn" data-v="${o.v}">${esc(o.ad)}</button>`).join('')}</div><div class="mesaj" id="cYazM"></div><p class="ipucu">Bu register yalnız şu kodları kabul eder: ${s.secenek.map(o => `${o.v} = ${esc(o.ad)}`).join(', ')}. Başka değer yazılmaz.</p>` : ''}
+    ${yazilir && !s.secenek ? `<h4>Hedef yaz</h4><div class="yazkutu"><input id="cYaz" inputmode="decimal" placeholder="${s.min ?? ''}–${s.max ?? ''}" aria-label="Yeni değer"><span>${esc(s.birim)}</span><button class="btn" id="cYazBtn">Yaz</button></div><div class="mesaj" id="cYazM"></div><p class="ipucu">Aralık ${s.min ?? '—'}–${s.max ?? '—'}${s.adim ? ` · bir seferde en çok ${s.adim}` : ''}. Değer PLC'ye yazılır ve geri okunarak doğrulanır.</p>` : ''}
     <h4>Son değerler <select id="cSaat" style="font-size:12px;padding:2px 6px;margin-left:6px"><option value="1">1 saat</option><option value="6">6 saat</option><option value="24" selected>24 saat</option><option value="168">7 gün</option></select></h4><svg class="trend" id="cTrend"></svg>
     <h4>Bilgi</h4><dl class="bilgi">
       <dt>Adres</dt><dd class="kod">${esc(ALAN[s.alan])} ${esc(s.adres)} <a class="btn ghost kucuk" href="/baglanti?alan=${{ coil: 'COIL', di: 'DI', ir: 'IR', hr: 'HR' }[s.alan]}&adres=${encodeURIComponent(String(s.adres).split('.')[0])}&plc=${encodeURIComponent(s.plc || '')}" title="Bu adresi Bağlantı sayfasında bütün tip ve sıralarla oku">Yokla</a></dd>
       <dt>Kod</dt><dd><button class="btn ghost kucuk" id="cKopya">Kodu kopyala</button></dd>
       <dt>Protokol adresi</dt><dd>${s.protokol} · ${esc(s.tip)}${s.olcek !== 1 ? ` · ×${esc(s.olcek)}` : ''}${s.ofset ? ` · +${esc(s.ofset)}` : ''}</dd>
       <dt>Ham</dt><dd class="kod" id="cHam">—</dd><dt>Son değişim</dt><dd id="cZm">—</dd>
-      ${s.yazma ? `<dt>Yazma</dt><dd>${s.yazma === 'evet' ? `evet · ${s.min ?? ''}–${s.max ?? ''} ${esc(s.birim)}` : 'yalnız servis'}${s.geri ? ` · geri bildirim ${esc(s.geri)}` : ''}</dd>` : ''}
+      ${s.yazma ? `<dt>Yazma</dt><dd>${s.yazma === 'evet' ? (s.secenek ? `evet · yalnız ${s.secenek.map(o => o.v).join(', ')}` : `evet · ${s.min ?? ''}–${s.max ?? ''} ${esc(s.birim)}`) : 'yalnız servis'}${s.geri ? ` · geri bildirim ${esc(s.geri)}` : ''}</dd>` : ''}
       <dt>Kart / kanal</dt><dd>${esc(s.kart || '— (henüz yok)')}</dd><dt>PLC</dt><dd>${esc(s.plc || '')}</dd>${s.grup ? `<dt>Grup</dt><dd>${esc(s.grup)}</dd>` : ''}
     </dl>
     <p class="ipucu"><a href="/ayarlar#${esc(M.unite(s.kod))}">${esc(M.unite(s.kod))} ayarları</a> · <a href="/tesis">Genel bakış</a></p>`;
@@ -287,7 +288,18 @@ function ac(kod, sessiz) {
   cekmeceGuncelle();
   $('cKopya').onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText(s.kod); M.tost('Kod kopyalandı', 'ok'); };
   $('cSaat').onchange = () => trend(s);
-  if (yazilir) {
+  if (yazilir && s.secenek) {
+    let gidiyor = false;
+    for (const b of $('cSec').querySelectorAll('button')) b.onclick = async () => {
+      if (gidiyor) return;
+      const v = +b.dataset.v, simdiki = M.durum.d[s.kod];
+      if (!await M.kutu({ baslik: `${s.kod}: ${b.textContent}?`, govde: `<p>${esc(s.aciklama)}</p><p>Şimdi <b>${simdiki && simdiki[2] === 'iyi' ? esc(yazi(simdiki[0], s)) : '—'}</b> → yeni <b>${esc(yazi(v, s))}</b></p>`, dugmeler: [{ etiket: 'Vazgeç', sinif: 'ghost', deger: false }, { etiket: "PLC'ye yaz", deger: true }] })) return;
+      gidiyor = true; $('cYazM').className = 'mesaj'; $('cYazM').textContent = 'Yazılıyor…';
+      const x = await M.komut('yaz', { kod: s.kod, deger: v }, { sessiz: true });
+      gidiyor = false;
+      if ($('cYazM')) { $('cYazM').className = 'mesaj ' + (x.ok ? 'ok' : 'bad'); $('cYazM').textContent = x.ok ? (x.j.atlandi ? x.j.mesaj : 'Yazıldı; PLC\'den geri okunuyor') : x.j.hata; }
+    };
+  } else if (yazilir) {
     let gidiyor = false;
     const gonder = async () => {
       if (gidiyor) return;

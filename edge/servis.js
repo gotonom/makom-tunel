@@ -313,6 +313,7 @@ function denetle(kod, deger, { adimDenetle = false, servis = false } = {}) {
   const v = Number(typeof deger === 'string' ? deger.replace(',', '.') : deger);
   if (deger === '' || deger == null || !Number.isFinite(v)) return [400, { hata: `${kod}: değer sayı olmalı` }];
   if (s.tip === 'bool' && v !== 0 && v !== 1) return [400, { hata: `${kod}: 0 veya 1 olmalı` }];
+  if (s.secenek && !s.secenek.some(o => o.v === v)) return [400, { hata: `${kod}: yalnız şu değerler yazılabilir: ${s.secenek.map(o => `${o.v} (${o.ad})`).join(', ')}` }];
   if ((s.min != null && v < s.min) || (s.max != null && v > s.max)) return [400, { hata: `${kod} için izin verilen aralık ${s.min}–${s.max}${s.birim ? ' ' + s.birim : ''}` }];
   const simdiki = degerler.get(kod);
   if (adimDenetle && s.adim && !(simdiki && simdiki.kalite === 'iyi')) return [409, { hata: `${kod}: şu anki değer okunamıyor; adım sınırı denetlenemediği için yazılmadı` }];
@@ -600,6 +601,7 @@ function receteDogrula(sinif, anahtar, v) {
   if (!es.length) return `${anahtar} bu sınıfın ünitelerinde haritada yok`;
   const s = es[0];
   if (s.yazma !== 'evet') return `${anahtar} yazılabilir değil`;
+  if (s.secenek && !s.secenek.some(o => o.v === Number(v))) return `${anahtar} = ${v}; yalnız ${s.secenek.map(o => o.v).join(', ')} yazılabilir`;
   if ((s.min != null && v < s.min) || (s.max != null && v > s.max)) return `${anahtar} = ${v}; izin verilen ${s.min}–${s.max}${s.birim ? ' ' + s.birim : ''}`;
   return null;
 }
@@ -639,7 +641,7 @@ setInterval(async () => {
   try {
     await recete.tur({ deger: k => degerler.get(k), cozunurluk: k => { const s = harita.kodlar.get(k); return s ? cozunurluk(s) : 0.1; },
       // tamsayı ve dar aralıklı parametreler (etap no, mod, dakika) sayı kodudur: rampa yapılmaz
-      rampali: k => { const s = harita.kodlar.get(k); return !!s && s.tip !== 'bool' && !(Math.abs(s.olcek) >= 1 && s.tip !== 'float32' && s.max - s.min <= 10); },
+      rampali: k => { const s = harita.kodlar.get(k); return !!s && s.tip !== 'bool' && !s.secenek && !(Math.abs(s.olcek) >= 1 && s.tip !== 'float32' && s.max - s.min <= 10); },
       yaz: (kod, v) => yazKapi(kod, v, { kim: 'program', kaynak: 'saha', dosyaya: true }),
       tut: programTut, kosul: ifadeDegerlendir, yazma: k => yazmalar.get(k), alarm: (id, v, a) => alarm.harici(id, v, a || {}) });
   } catch (e) { olay('hata', `Program yürütücü hatası: ${e.message}`); }
@@ -774,7 +776,7 @@ const KOMUTLAR = {
 let oneriler = (K.oku(path.join(VERI, 'oneriler.json'), m => olay('hata', m)).veri || []).filter(o => Date.now() - o.t < 86400000);
 let oneriSurum = 1;
 const onerilerYaz = () => { try { atomikYaz(path.join(VERI, 'oneriler.json'), JSON.stringify(oneriler)); } catch (e) { olay('hata', `Öneriler yazılamadı: ${e.message}`); } oneriSurum++; yayinla('oneriler', oneriler); };
-const ZARF_ALAN = ['alan', 'adres', 'tip', 'olcek', 'ofset', 'yazma', 'min', 'max', 'adim', 'plc', 'geri'];
+const ZARF_ALAN = ['alan', 'adres', 'tip', 'olcek', 'ofset', 'yazma', 'min', 'max', 'adim', 'plc', 'geri', 'secenekler'];
 function haritaZarfi(yeniSinyaller) {
   const f = H.fark(harita.sinyaller, yeniSinyaller), eski = harita.kodlar, yeni = new Map(yeniSinyaller.map(s => [s.kod, s])), etki = [];
   for (const k of f.eklenen) if (yeni.get(k).yazma) etki.push(`${k} yazılabilir olarak ekleniyor`);
@@ -965,7 +967,7 @@ function haritaOzet() {
   return { surum: harita.surum, dosya: path.basename(HARITA), yuklendi: harita.yuklendi, hatalar: harita.hatalar, uyarilar: harita.uyarilar, plcUyari: harita.plcUyari || '',
     istek: plcler.reduce((n, p) => n + p.bloklar.length, 0),
     sinyaller: harita.sinyaller.map(s => ({ kod: s.kod, aciklama: s.aciklama, alan: s.alan, adres: s.adres, protokol: s.protokol, tip: s.tip, olcek: s.olcek, ofset: s.ofset, birim: s.birim,
-      yazma: s.yazma, min: s.min, max: s.max, adim: s.adim, geri: s.geri, grup: s.grup, plc: plcAdi(s), kart: s.kart })) };
+      yazma: s.yazma, min: s.min, max: s.max, adim: s.adim, secenek: s.secenek || undefined, geri: s.geri, grup: s.grup, plc: plcAdi(s), kart: s.kart })) };
 }
 function kuralOzet() { return { surum: kurallar.surum, dosya: path.basename(KURALLAR), yuklendi: kurallar.yuklendi, hatalar: kurallar.hatalar, kurallar: kurallar.kurallar.map(({ re, terimler, ...k }) => k) }; }
 function tamDurum() {

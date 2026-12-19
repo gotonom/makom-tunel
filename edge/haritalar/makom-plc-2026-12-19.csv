@@ -1,0 +1,32 @@
+# MAKOM gerçek PLC adres haritası — kaynak: "MAKOM PLC-PC MODBUS MAP.pdf" (MAKOM, 19.12.2026). PLC 192.168.0.2, Modbus TCP.
+# Adresler dokümandaki 4xxxx yazımıyla durur: 40101 = Holding Register, protokol adresi 100 (FC3). Sahada HMI ile karşılaştırıp teyit edin;
+# değerler bir satır kayık görünürse adresler 1 artırılır (40101 → protokol 101).
+# Sıcaklıklar °C×10 gelir (171 = 17,1): ölçek 0,1.
+# Bu sürümde HİÇBİR satır yazılabilir değil. Dokümanda YAZ olan registerlar da yalnız okunur (PLC'deki son komut/hedef görünür).
+# Komut registerları 0/1 değil kod taşır: fan 2 = çalıştır, 6 = durdur; mod 5 = açık, 6 = kapalı. Bu yüzden -CMD- kodlarıyla ayrı tutuldu;
+# izinli kodlar "secenekler" sütununda. Yazma açılacağı zaman bu satırlarda yazma = evet yapılır (min/max boş kalır), yüzdelerde min 1, max 100.
+# Ünite ataması varsayımdır: TUNEL → R1, BUNKER → B1. Tünel NTC5 ve NTC6 panellerdeki 4 problu düzene sığmadığı için TK5 / TK6 kodunda.
+kod;aciklama;alan;adres;tip;olcek;ofset;birim;yazma;min;max;geri_bildirim;adim;grup;plc;kart_kanal;secenekler
+R1-IN-T1;Tünel NTC1 (kompost);HR;40101;int16;0,1;;°C;;;;;;;;;
+R1-IN-T2;Tünel NTC2 (kompost);HR;40102;int16;0,1;;°C;;;;;;;;;
+R1-IN-T3;Tünel NTC3 (kompost);HR;40103;int16;0,1;;°C;;;;;;;;;
+R1-IN-T4;Tünel NTC4 (kompost);HR;40104;int16;0,1;;°C;;;;;;;;;
+R1-IN-TK5;Tünel NTC5 (kompost);HR;40105;int16;0,1;;°C;;;;;;;;;
+R1-IN-TK6;Tünel NTC6 (kompost);HR;40106;int16;0,1;;°C;;;;;;;;;
+R1-IN-T5;Tünel giriş NTC (giriş havası);HR;40107;int16;0,1;;°C;;;;;;;;;
+R1-IN-T7;Tünel çıkış NTC (çıkış havası);HR;40108;int16;0,1;;°C;;;;;;;;;
+R1-OUT-D-A;Tünel damper hedefi (PLC'de YAZ, 1-100);HR;40114;int16;1;;%;;;;;;;;;
+R1-OUT-F1-A;Tünel fan hızı hedefi (PLC'de YAZ, 1-100);HR;40118;int16;1;;%;;;;;;;;;
+R1-CMD-FAN;Tünel fan start/stop komutu (2 = çalıştır, 6 = durdur, PLC'de YAZ);HR;40120;uint16;1;;kod;;;;;;;;;2=Çalıştır|6=Durdur
+R1-IN-MOD-MANUEL;Tünel manuel mod durumu (5 = açık, 6 = kapalı);HR;40150;uint16;1;;kod;;;;;;;;;5=Açık|6=Kapalı
+R1-CMD-MOD-MANUEL;Tünel manuel mod komutu (5 = aç, 6 = kapat, PLC'de YAZ);HR;40152;uint16;1;;kod;;;;;;;;;5=Aç|6=Kapat
+B1-IN-T1;Bunker NTC1 (kompost);HR;40201;int16;0,1;;°C;;;;;;;;;
+B1-IN-T2;Bunker NTC2 (kompost);HR;40202;int16;0,1;;°C;;;;;;;;;
+B1-IN-T3;Bunker NTC3 (kompost);HR;40203;int16;0,1;;°C;;;;;;;;;
+B1-IN-T4;Bunker NTC4 (kompost);HR;40204;int16;0,1;;°C;;;;;;;;;
+B1-OUT-F1;Bunker fan hızı hedefi (PLC'de YAZ, 1-100);HR;40205;int16;1;;%;;;;;;;;;
+B1-IN-MOD-MANUEL;Bunker manuel mod durumu (5 = açık, 6 = kapalı);HR;40206;uint16;1;;kod;;;;;;;;;5=Açık|6=Kapalı
+B1-IN-MOD-OTONOM;Bunker otonom mod durumu (5 = açık, 6 = kapalı);HR;40207;uint16;1;;kod;;;;;;;;;5=Açık|6=Kapalı
+B1-CMD-MOD-MANUEL;Bunker manuel mod komutu (5 = aç, 6 = kapat, PLC'de YAZ);HR;40208;uint16;1;;kod;;;;;;;;;5=Aç|6=Kapat
+B1-CMD-MOD-OTONOM;Bunker otonom mod komutu (5 = aç, 6 = kapat, PLC'de YAZ);HR;40209;uint16;1;;kod;;;;;;;;;5=Aç|6=Kapat
+B1-CMD-FAN;Bunker fan start/stop komutu (2 = çalıştır, 6 = durdur, PLC'de YAZ);HR;40210;uint16;1;;kod;;;;;;;;;2=Çalıştır|6=Durdur

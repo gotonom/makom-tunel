@@ -15,7 +15,7 @@ const TIP_ES = { bool: 'bool', bit: 'bool', boolean: 'bool', int16: 'int16', int
   uint16: 'uint16', uint: 'uint16', word: 'uint16', ushort: 'uint16', int32: 'int32', dint: 'int32', long: 'int32',
   uint32: 'uint32', udint: 'uint32', dword: 'uint32', ulong: 'uint32', float32: 'float32', float: 'float32', real: 'float32' };
 const TIPLER = ['bool', 'int16', 'uint16', 'int32', 'uint32', 'float32'];
-const BASLIK = ['kod', 'aciklama', 'alan', 'adres', 'tip', 'olcek', 'ofset', 'birim', 'yazma', 'min', 'max', 'geri_bildirim', 'adim', 'grup', 'plc', 'kart_kanal'];
+const BASLIK = ['kod', 'aciklama', 'alan', 'adres', 'tip', 'olcek', 'ofset', 'birim', 'yazma', 'min', 'max', 'geri_bildirim', 'adim', 'grup', 'plc', 'kart_kanal', 'secenekler'];
 // Başlık eş anlamlıları (küçük harf, boşluk/alt çizgi/tire atılmış hâliyle karşılaştırılır)
 const ES_AD = {
   kod: ['kod', 'tag', 'tagname', 'etiket', 'name', 'isim', 'ad', 'sinyal', 'signal', 'degisken', 'değişken'],
@@ -34,6 +34,7 @@ const ES_AD = {
   plc: ['plc', 'device', 'cihaz', 'station', 'istasyon'],
   kart_kanal: ['kartkanal', 'kart', 'kanal', 'io', 'iokanal', 'card'],
   adim: ['adim', 'adım', 'maxadim', 'maxstep', 'step'],
+  secenekler: ['secenekler', 'seçenekler', 'secenek', 'seçenek', 'izinlidegerler', 'izinlideğerler', 'enum', 'values'],
 };
 const ES = new Map();
 for (const [k, l] of Object.entries(ES_AD)) for (const a of l) ES.set(a, k);
@@ -171,9 +172,19 @@ function okuMetin(metin, { tabani = 0 } = {}) {
     if (Number.isNaN(min) || Number.isNaN(max)) { hatalar.push(`Satır ${n} (${kod}): min/max sayı olmalı`); return; }
     if (Number.isNaN(adim) || (adim != null && adim <= 0)) { hatalar.push(`Satır ${n} (${kod}): adım (bir yazmada en çok değişim) pozitif sayı olmalı`); return; }
     if (min != null && max != null && min > max) { hatalar.push(`Satır ${n} (${kod}): min (${min}) max'tan (${max}) büyük`); return; }
-    if (yazma === 'evet' && tip !== 'bool' && (min == null || max == null)) { hatalar.push(`Satır ${n} (${kod}): yazılabilir sinyalde min ve max zorunlu (PLC'ye aralık dışı değer gitmesin)`); return; }
+    // Seçenekler: "2=Çalıştır|6=Durdur" → register yalnız bu değerleri taşır (kodlu komut/durum); yazılabilirse yalnız bunlar yazılır
+    let secenek = null;
+    if (String(r.secenekler || '').trim()) {
+      secenek = String(r.secenekler).split('|').map(p => { const m = p.trim().match(/^(-?\d+)\s*(?:=\s*(.+))?$/); return m ? { v: +m[1], ad: (m[2] || m[1]).trim() } : null; });
+      if (secenek.includes(null) || !secenek.length) { hatalar.push(`Satır ${n} (${kod}): seçenekler "${r.secenekler}" anlaşılmadı (ör. 2=Çalıştır|6=Durdur)`); return; }
+      if (new Set(secenek.map(o => o.v)).size !== secenek.length) { hatalar.push(`Satır ${n} (${kod}): seçeneklerde aynı değer iki kez var`); return; }
+      if (tip === 'bool' || tip === 'float32') { hatalar.push(`Satır ${n} (${kod}): seçenekler yalnız tam sayı register'da olur (tip ${tip})`); return; }
+      if (olcek !== 1 || ofset !== 0) { hatalar.push(`Satır ${n} (${kod}): seçenekli register'da ölçek 1 ve ofset boş olmalı (değerler ham kodlardır)`); return; }
+      if (min != null || max != null || adim != null) { hatalar.push(`Satır ${n} (${kod}): seçenekli register'da min, max ve adım boş bırakılır; izinli değerler seçeneklerdir`); return; }
+    }
+    if (yazma === 'evet' && tip !== 'bool' && !secenek && (min == null || max == null)) { hatalar.push(`Satır ${n} (${kod}): yazılabilir sinyalde min ve max zorunlu (PLC'ye aralık dışı değer gitmesin)`); return; }
     sinyaller.push({ kod, aciklama: r.aciklama || '', alan, adres: bit != null ? `${adres}.${bit}` : adres, protokol, bit, tip, olcek, ofset,
-      birim: r.birim || '', yazma, min, max, adim, geri: r.geri_bildirim || '', grup: r.grup || '', plc: r.plc || '', kart: r.kart_kanal || '',
+      birim: r.birim || '', yazma, min, max, adim, secenek, secenekler: secenek ? secenek.map(o => `${o.v}=${o.ad}`).join('|') : '', geri: r.geri_bildirim || '', grup: r.grup || '', plc: r.plc || '', kart: r.kart_kanal || '',
       uzunluk: ['uint32', 'int32', 'float32'].includes(tip) ? 2 : 1, satir: n });
   });
   // aynı kod veya çakışan adres (register içindeki bitler o register'ın tamamıyla çakışabilir; ikisi de okunur)
@@ -281,7 +292,7 @@ function kodla(s, deger) { return kelimeler(s, deger)[0]; }
 function yuvarla(v) { return Math.round(v * 1000) / 1000; }
 
 // İki harita arasındaki fark: panelde "12 yeni, 3 adres değişti" özeti için
-const FARK_ALANLAR = ['alan', 'adres', 'tip', 'olcek', 'ofset', 'birim', 'yazma', 'min', 'max', 'adim', 'geri', 'grup', 'plc', 'aciklama', 'kart'];
+const FARK_ALANLAR = ['alan', 'adres', 'tip', 'olcek', 'ofset', 'birim', 'yazma', 'min', 'max', 'adim', 'geri', 'grup', 'plc', 'aciklama', 'kart', 'secenekler'];
 function fark(eski, yeni) {
   const e = new Map(eski.map(s => [s.kod, s])), y = new Map(yeni.map(s => [s.kod, s]));
   const eklenen = [], silinen = [], degisen = [];
@@ -300,7 +311,7 @@ function csv(sinyaller) {
   const q = v => { const x = v == null ? '' : String(v); return /[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
   const sayiYaz = v => v == null || v === '' ? '' : String(v).replace('.', ',');
   const satir = s => [s.kod, s.aciklama, { coil: 'COIL', di: 'DI', ir: 'IR', hr: 'HR' }[s.alan], s.adres, s.tip, sayiYaz(s.olcek), s.ofset ? sayiYaz(s.ofset) : '',
-    s.birim, s.yazma, sayiYaz(s.min), sayiYaz(s.max), s.geri, sayiYaz(s.adim), s.grup, s.plc, s.kart].map(q).join(';');
+    s.birim, s.yazma, sayiYaz(s.min), sayiYaz(s.max), s.geri, sayiYaz(s.adim), s.grup, s.plc, s.kart, s.secenekler || ''].map(q).join(';');
   return [BASLIK.join(';'), ...sinyaller.map(satir)].join('\n') + '\n';
 }
 
