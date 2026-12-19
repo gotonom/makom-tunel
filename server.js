@@ -25,7 +25,7 @@ const pages = {};
 for (const f of fs.readdirSync(DOCS)) if (f.endsWith('.html')) pages['/' + f] = fs.readFileSync(path.join(DOCS, f));
 pages['/'] = pages['/index.html'];
 // canlı sayfalar: yalnız giriş yapmış kullanıcıya
-const CANLI_SAYFA = { '/tesis': 'tesis.html', '/uretim': 'uretim.html', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html', '/unite': 'unite.html' };
+const CANLI_SAYFA = { '/tesis': 'tesis.html', '/uretim': 'uretim.html', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html', '/unite': 'unite.html', '/kayit': 'kayit.html' };
 const liveP = {};
 for (const [u, f] of Object.entries(CANLI_SAYFA)) liveP[u] = fs.readFileSync(path.join(EDGE, f));
 const assets = { '/uretim.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'uretim.js'))], '/canli-bar.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'canli-bar.js'))], '/ortak.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'ortak.js'))], '/ortak.css': ['text/css; charset=utf-8', fs.readFileSync(path.join(EDGE, 'ortak.css'))] };
@@ -240,15 +240,15 @@ http.createServer(async (req, res) => {
         let k = null;
         if (TEK_SIFRE) { if (esit(b.sifre || '', PANEL_SIFRE)) k = { ad: 'panel', rol: 'yonetici' }; }
         else { const x = kullanicilar.get(ad); const dogru = sifreDogru(x || SAHTE, b.sifre || ''); if (x && dogru) k = x; }
-        if (!k) { basarisiz('ip:' + ip(req), 'k:' + ad); console.log(`Giriş reddedildi: ${ad || '-'} (${ip(req)})`); return json(res, 401, { hata: 'Kullanıcı adı veya şifre yanlış' }); }
+        if (!k) { basarisiz('ip:' + ip(req), 'k:' + ad); console.log(`Giriş reddedildi: ${ad || '-'} (${ip(req)})`); DB.yonetim({ tur: 'giris-red', kim: ad || '-', ip: ip(req), sonuc: 401, mesaj: 'Giriş reddedildi: kullanıcı adı ya da şifre yanlış' }); return json(res, 401, { hata: 'Kullanıcı adı veya şifre yanlış' }); }
         const id = crypto.randomBytes(32).toString('hex');
         oturumlar.set(id, { bitis: Date.now() + OTURUM_SURE, kim: k.ad, rol: k.rol });
-        console.log(`Giriş: ${k.ad} (${k.rol}, ${ip(req)})`);
+        console.log(`Giriş: ${k.ad} (${k.rol}, ${ip(req)})`); DB.yonetim({ tur: 'giris', kim: k.ad, rol: k.rol, ip: ip(req), sonuc: 200, mesaj: 'Panele giriş yaptı' });
         const guvenli = (req.headers['x-forwarded-proto'] || '') === 'https' ? '; Secure' : '';
         return json(res, 200, { tamam: true, kim: k.ad, rol: k.rol }, { 'Set-Cookie': `makom_oturum=${id}; HttpOnly; Path=/; Max-Age=${OTURUM_SURE / 1000}; SameSite=Strict${guvenli}` });
       }
       if (url === '/api/cikis' && req.method === 'POST') {
-        const c = (req.headers.cookie || '').match(/makom_oturum=([0-9a-f]+)/); if (c) oturumlar.delete(c[1]);
+        const c = (req.headers.cookie || '').match(/makom_oturum=([0-9a-f]+)/); if (c) { const eski = oturumlar.get(c[1]); if (eski) DB.yonetim({ tur: 'cikis', kim: eski.kim, rol: eski.rol, ip: ip(req), sonuc: 200, mesaj: 'Panelden çıkış yaptı' }); oturumlar.delete(c[1]); }
         return json(res, 200, { tamam: true }, { 'Set-Cookie': 'makom_oturum=; HttpOnly; Path=/; Max-Age=0; SameSite=Strict' });
       }
       // giriş yapmış panel
@@ -272,13 +272,22 @@ http.createServer(async (req, res) => {
         const b = await govde(req, tur === 'harita' || tur === 'kurallar' ? 3e6 : 2e5);
         const gerek = tur === 'recete' ? receteRol(b) : Object.hasOwn(KOMUT_ROL, tur) ? KOMUT_ROL[tur] : null;
         if (!gerek) return json(res, 404, { hata: `Bilinmeyen komut: ${tur}` });
-        if (!(ROLLER[o.rol] >= ROLLER[gerek])) return json(res, 403, { hata: `Bu işlem için ${gerek} yetkisi gerekli (sizin rolünüz: ${o.rol})` });
+        // Her komut denemesi kayda geçer: kim, ne gönderdi, sonuç ne oldu (harita gibi büyük gövdeler yazılmaz)
+        const kayit = (kod_, v_) => DB.yonetim({ tur: 'komut', komut: tur, kim: o.kim, rol: o.rol, ip: ip(req), kod: typeof b.kod === 'string' ? b.kod.slice(0, 60) : undefined, deger: ['number', 'boolean'].includes(typeof b.deger) ? b.deger : undefined, mod: typeof b.mod === 'string' ? b.mod : undefined, sonuc: kod_,
+          mesaj: `${tur === 'yaz' ? `${String(b.kod || '?').slice(0, 60)} = ${b.deger}` : `${tur} komutu${b.mod ? ` (${b.mod})` : ''}`} → ${kod_ < 300 ? (v_ && v_.atlandi ? 'PLC zaten bu değerde' : 'kabul edildi') : `reddedildi: ${(v_ && v_.hata) || kod_}`}` });
+        if (!(ROLLER[o.rol] >= ROLLER[gerek])) { const v_ = { hata: `Bu işlem için ${gerek} yetkisi gerekli (sizin rolünüz: ${o.rol})` }; kayit(403, v_); return json(res, 403, v_); }
         if (sinirli('komut:' + o.kim, 40, 10000)) return json(res, 429, { hata: 'Çok sık komut; birkaç saniye bekleyin' });
         basarisiz('komut:' + o.kim);
         if (tur === 'uzaktan' && b.iste && ROLLER[o.rol] < ROLLER.yonetici) return json(res, 403, { hata: 'Uzaktan kontrol istemek için yönetici yetkisi gerekli' });
         // üretim kaydı: bulutta veritabanı varsa doğrudan oraya (saha bilgisayarı kapalı olsa da girilir), yoksa sahaya
         const [k, v] = tur === 'uretim' && DB.db.hazir ? await DB.panelden(b, o.kim) : await komut({ tur, govde: b, kim: o.kim });
+        if (tur !== 'uretim') kayit(k, v);   // üretim kayıtları kendi tablosunda kim bilgisiyle durur
         return json(res, k, v);
+      }
+      if (url === '/api/kayit' && req.method === 'GET') {
+        if (ROLLER[o.rol] < ROLLER.yonetici) return json(res, 403, { hata: 'İşlem kaydını yalnız yöneticiler görür' });
+        if (DB.db.hazir) { try { return json(res, 200, { kaynak: 'veritabani', kayitlar: await DB.kayitListe(800) }); } catch (e) { return json(res, 502, { hata: `Veritabanı okunamadı: ${e.message}` }); } }
+        return json(res, 200, { kaynak: 'saha', kayitlar: ((edge.ek.degisiklikler || {}).liste || []).map(x => ({ t: x.t, akis: 'degisiklik', tur: x.tur, kod: x.kod, kim: x.kim, mesaj: x.mesaj, kaynak: x.kaynak })) });
       }
       return json(res, 404, { hata: 'Bulunamadı' });
     }

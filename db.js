@@ -103,4 +103,18 @@ async function panelden(g, kim) {
   return [200, { tamam: true, kayit: db.kayitlar.find(x => x.id === k.id) || k }];
 }
 
-module.exports = { db, kur, sahadan, cevap, panelden };
+// Yönetim kaydı: panele kim girdi, hangi komutu gönderdi, sonuç ne oldu. Bulut sunucusu yazar (olay tablosu, akis = 'yonetim').
+// Sahada PLC'ye gerçekten yazılanlar ayrıca saha bilgisayarından 'degisiklik' akışıyla gelir; ikisi birlikte tam izdir.
+function yonetim(o) {
+  if (!db.hazir) return;
+  const t = Date.now();
+  pool.query(`insert into olay (id, akis, t, tur, unite, kod, kim, veri) values ($1, 'yonetim', to_timestamp($2::double precision / 1000), $3, $4, $5, $6, $7::jsonb) on conflict (id) do nothing`,
+    [`yonetim:${t}:${require('crypto').randomBytes(6).toString('hex')}`, t, o.tur, o.kod ? String(o.kod).split('-')[0] : null, o.kod || null, o.kim || null, JSON.stringify({ ...o, t })])
+    .catch(e => console.log(`Yönetim kaydı yazılamadı: ${e.message}`));
+}
+async function kayitListe(limit = 500) {
+  const r = await pool.query(`select akis, t, tur, kod, kim, veri from olay where akis in ('yonetim', 'degisiklik') and coalesce(tur, '') <> 'program-yazma' order by t desc limit $1`, [limit]);
+  return r.rows.map(x => ({ t: new Date(x.t).getTime(), akis: x.akis, tur: x.tur, kod: x.kod, kim: x.kim, mesaj: x.veri.mesaj, kaynak: x.veri.kaynak, rol: x.veri.rol, sonuc: x.veri.sonuc, ip: x.veri.ip }));
+}
+
+module.exports = { db, kur, sahadan, cevap, panelden, yonetim, kayitListe };

@@ -995,7 +995,7 @@ function tamDurum() {
 
 /* ---------- HTTP: paneller, sayfalar, API ---------- */
 const TIPLER = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.json': 'application/json', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
-const SAYFALAR = { '/tesis': 'tesis.html', '/uretim': 'uretim.html', '/uretim.js': 'uretim.js', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html', '/unite': 'unite.html', '/ortak.js': 'ortak.js', '/ortak.css': 'ortak.css', '/canli-bar.js': 'canli-bar.js' };
+const SAYFALAR = { '/tesis': 'tesis.html', '/uretim': 'uretim.html', '/uretim.js': 'uretim.js', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html', '/unite': 'unite.html', '/kayit': 'kayit.html', '/ortak.js': 'ortak.js', '/ortak.css': 'ortak.css', '/canli-bar.js': 'canli-bar.js' };
 function dosyaGonder(res, dosya) {
   fs.readFile(dosya, (e, buf) => {
     if (e) { res.writeHead(404); return res.end('Bulunamadı'); }
@@ -1021,6 +1021,7 @@ http.createServer(async (req, res) => {
   if (YEREL && url.startsWith('/api/') && !izinliHost.has(String(req.headers.host || '').toLowerCase())) { res.writeHead(403); return res.end('Yalnız bu bilgisayardan'); }
   try {
     if (req.method === 'GET' && url === '/api/durum') return json(res, 200, tamDurum());
+    if (req.method === 'GET' && url === '/api/kayit') return json(res, 200, { kaynak: 'saha', kayitlar: degisiklikler.map(x => ({ t: x.t, akis: 'degisiklik', tur: x.tur, kod: x.kod, kim: x.kim, mesaj: x.mesaj, kaynak: x.kaynak })) });
     if (req.method === 'GET' && url === '/api/uretim') return json(res, 200, { surum: uretim.surum, kayitlar: uretim.liste, aktarim: { db: bulutDb, bulut: bulut.durum, ...aktarim.durum(), bekleyen: uretim.liste.filter(k => k.seq == null && !aktarim.uretimAck.has(k.id)).length } });
     if (req.method === 'GET' && url === '/api/akis') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });

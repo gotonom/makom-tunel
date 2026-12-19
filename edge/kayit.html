@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MAKOM · İşlem kaydı</title>
+<link rel="stylesheet" href="/ortak.css">
+<style>
+/* İşlem kaydı: kim, ne zaman, ne yaptı. Bulutta veritabanından (Supabase), sahada yerel günlükten okunur. */
+.ozetler{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.oz{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px 14px}
+.oz small{display:block;color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}.oz b{font-size:22px;font-variant-numeric:tabular-nums}.oz span{display:block;color:var(--mut);font-size:12.5px}
+.suz{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.suz input[type=search]{flex:1;min-width:180px}
+.cipk{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:6px 12px;font-size:13px;cursor:pointer}
+.cipk.secili{background:var(--btn);border-color:var(--btn);color:#fff}
+.gun{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:16px 0 6px}
+.sat{display:grid;grid-template-columns:64px 34px 1fr auto;gap:4px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-bottom:6px}
+.sat .z{font:600 13px ui-monospace,Menlo,monospace;color:var(--mut)}
+.sat .av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:var(--btn)}
+.sat .av.sis{background:#64748b}.sat .av.red{background:var(--crit)}
+.sat .m b{font-size:14px}.sat .m span{display:block;font-size:13.5px}.sat .m small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.sat.red{border-color:var(--crit)}
+@media (max-width:600px){.sat{grid-template-columns:52px 30px 1fr}.sat .etiket{grid-column:3;justify-self:start}}
+</style>
+</head>
+<body>
+<header class="ust"></header>
+<main class="sayfa">
+  <div class="kart"><h2>İşlem kaydı <small id="kaynak"></small></h2>
+    <p class="ipucu">Panele kim girdi, kim hangi komutu gönderdi, PLC'de ne değişti. Kayıtlar silinmez ve değiştirilemez.</p></div>
+  <div class="ozetler" id="ozetler"></div>
+  <div class="suz" id="suz"></div>
+  <div id="liste"></div>
+</main>
+<script src="/ortak.js"></script>
+<script>
+'use strict';
+const $ = M.$, esc = M.esc;
+const TUR = { giris: ['Giriş', 'e-ok'], cikis: ['Çıkış', 'e-mut'], 'giris-red': ['Giriş reddedildi', 'e-bad'], komut: ['Komut', 'e-navy'], yazma: ['PLC’ye yazıldı', 'e-warn'], parametre: ['PLC’de değişti', 'e-mut'], harita: ['Harita', 'e-mut'], baglanti: ['Bağlantı', 'e-mut'], kurallar: ['Alarm kuralı', 'e-mut'], recete: ['Reçete', 'e-mut'], uretim: ['Üretim', 'e-mut'], not: ['Not', 'e-mut'], uzaktan: ['Uzaktan kontrol', 'e-warn'], oneri: ['Saha onayı', 'e-mut'] };
+const GRUP = { hepsi: 'Hepsi', giris: 'Girişler', komut: 'Komutlar', plc: 'PLC değişiklikleri', red: 'Reddedilenler' };
+let kayitlar = [], kisi = '', grup = 'hepsi', ara = '';
+const grubu = k => /^giris|^cikis/.test(k.tur) ? 'giris' : k.tur === 'komut' ? 'komut' : 'plc';
+const reddi = k => k.tur === 'giris-red' || (k.sonuc && k.sonuc >= 300);
+function ciz() {
+  const kisiler = [...new Set(kayitlar.map(k => k.kim).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
+  const bugun = new Date().toDateString(), bg = kayitlar.filter(k => new Date(k.t).toDateString() === bugun);
+  $('ozetler').innerHTML = [['Bugün işlem', bg.length, `${new Set(bg.map(k => k.kim)).size} kişi`], ['Bugün komut', bg.filter(k => k.tur === 'komut').length, `${bg.filter(k => k.tur === 'komut' && reddi(k)).length} reddedildi`], ['PLC’ye yazılan', bg.filter(k => k.tur === 'yazma').length, 'bugün'], ['Reddedilen giriş', bg.filter(k => k.tur === 'giris-red').length, 'bugün']]
+    .map(([a, n, s]) => `<div class="oz"><small>${a}</small><b>${n}</b><span>${s}</span></div>`).join('');
+  $('suz').innerHTML = Object.entries(GRUP).map(([g, ad]) => `<button class="cipk${g === grup ? ' secili' : ''}" data-g="${g}">${ad}</button>`).join('')
+    + `<select id="kisiSec" aria-label="Kişi"><option value="">Herkes</option>${kisiler.map(k => `<option${k === kisi ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select><input type="search" id="ara" placeholder="Ara: adres, kod, mesaj" value="${esc(ara)}" aria-label="Kayıtta ara">`;
+  $('suz').querySelectorAll('[data-g]').forEach(b => b.onclick = () => { grup = b.dataset.g; ciz(); });
+  $('kisiSec').onchange = e => { kisi = e.target.value; ciz(); };
+  $('ara').oninput = e => { ara = e.target.value; listeCiz(); };
+  listeCiz();
+}
+function listeCiz() {
+  const q = ara.trim().toLocaleLowerCase('tr');
+  const l = kayitlar.filter(k => (!kisi || k.kim === kisi) && (grup === 'hepsi' || (grup === 'red' ? reddi(k) : grubu(k) === grup)) && (!q || `${k.kim} ${k.kod} ${k.mesaj} ${k.tur}`.toLocaleLowerCase('tr').includes(q)));
+  let gun = '', h = '';
+  for (const k of l.slice(0, 400)) {
+    const d = new Date(k.t), g = d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+    if (g !== gun) { gun = g; h += `<div class="gun">${esc(g)}</div>`; }
+    const [ad, cls] = TUR[k.tur] || [k.tur || 'olay', 'e-mut'], red = reddi(k), sis = !k.kim || /PLC|program|sistem/i.test(k.kim);
+    h += `<div class="sat${red ? ' red' : ''}"><span class="z">${d.toLocaleTimeString('tr-TR', { hour12: false })}</span><span class="av${red ? ' red' : sis ? ' sis' : ''}">${esc((k.kim || '?').slice(0, 2).toLocaleUpperCase('tr'))}</span>
+      <span class="m"><b>${esc(k.kim || 'sistem')}</b>${k.rol ? ` <small style="display:inline">· ${esc(k.rol)}</small>` : ''}<span>${esc(k.mesaj || k.tur || '')}</span><small>${[k.kod, k.kaynak && `kaynak: ${k.kaynak}`, k.ip && `IP ${k.ip}`].filter(Boolean).map(esc).join(' · ')}</small></span>
+      <span class="etiket ${red ? 'e-bad' : cls}">${esc(ad)}</span></div>`;
+  }
+  $('liste').innerHTML = h || '<p class="yok">Bu süzgeçle kayıt yok.</p>';
+}
+async function yukle() {
+  const r = await fetch('/api/kayit', { cache: 'no-store' }), j = await r.json().catch(() => ({}));
+  if (!r.ok) { $('liste').innerHTML = `<p class="yok">${esc(j.hata || 'Kayıt okunamadı')}</p>`; return; }
+  kayitlar = j.kayitlar || [];
+  $('kaynak').textContent = j.kaynak === 'veritabani' ? `bulut veritabanı (Supabase) · son ${kayitlar.length} kayıt` : `saha bilgisayarı günlüğü · son ${kayitlar.length} değişiklik`;
+  if (document.activeElement && document.activeElement.id === 'ara') listeCiz(); else ciz();
+}
+M.basla({ kur: () => { yukle(); setInterval(yukle, 15000); } });
+</script>
+</body>
+</html>
