@@ -1030,25 +1030,27 @@ function liveRender(){
   setT('k-v-sub', 'Ölçülen debiden, Ø kanal varsayımıyla');
   if (LIVE.sade) sadeRender();
 }
-/* Sade canlı görünüm: PLC haritasında bu sayfanın parametreleri (PAR-…) yoksa, yani MAKOM'un gerçek PLC listesiyle
-   çalışırken, simülasyondan kalan her şey gizlenir. Şema, problar ve elle kumanda kalır; PLC'nin vermediği bilgi
-   "PLC'den gelmiyor" diye yazar, tahmin gösterilmez. */
+/* Gerçek PLC listesiyle canlı görünüm: PLC haritasında bu sayfanın parametreleri (PAR-…) yokken de sayfa simülasyondaki
+   düzeniyle bire bir kalır, hiçbir bölüm gizlenmez. PLC'nin vermediği değer tahmin edilmez: "—" ve "PLC'den gelmiyor" yazar. */
 function sadeRender(){
   const a = LIVE.son, var_ = (u, k) => LIVE.kodlar.has(`${u}-${k}`), dg = (u, k) => { const x = a && a.d[`${u}-${k}`]; return x && x[2] === 'iyi' ? x[0] : null; };
-  const modu = u => dg(u, 'IN-MOD-OTONOM') === 5 ? 'OTONOM MOD' : dg(u, 'IN-MOD-MANUEL') === 5 ? 'MANUEL MOD' : 'MOD: PLC BİLDİRMİYOR';
-  const u = `B${sel+1}`, gizle = (el, g) => { if (el) el.style.display = g ? 'none' : ''; };
-  document.querySelectorAll('#bsel button, #overview .ovb').forEach(e => gizle(e, !LIVE.uniteler.includes(+e.dataset.i)));
+  const bagli = u => LIVE.uniteler.includes(+u.slice(1) - 1);
+  const modu = u => !bagli(u) ? 'PLC’YE BAĞLI DEĞİL' : dg(u, 'IN-MOD-OTONOM') === 5 ? 'OTONOM MOD' : dg(u, 'IN-MOD-MANUEL') === 5 ? 'MANUEL MOD' : 'MOD: PLC BİLDİRMİYOR';
+  const u = `B${sel+1}`, YOK = 'PLC’den gelmiyor';
   document.querySelectorAll('#overview .ovb').forEach(e => { const x = `B${+e.dataset.i + 1}`, st = e.querySelector('.st'), fn = e.querySelector('.fn');
-    if (st) st.textContent = modu(x); if (fn && !var_(x, 'IN-S1')) fn.textContent = 'Fan durumu PLC\'den gelmiyor'; });
+    if (st) st.textContent = modu(x); if (fn && !var_(x, 'IN-S1')) fn.textContent = bagli(x) ? 'Fan durumu PLC’den gelmiyor' : '—'; });
   setT('mStageLbl', modu(u)); setT('k-mode', modu(u).replace('MOD: ', ''));
-  if (!var_(u, 'IN-S1')) { setT('statusText', 'CANLI • FAN DURUMU PLC\'DEN GELMİYOR'); const r = $('rotor'); if (r) r.style.animation = 'none'; }
-  let n = 0;
-  for (let i = 0; i < NPROBE; i++) { const yok = !var_(u, `IN-T${i+1}`); if (!yok) n++; gizle($('g-v-t' + i), yok); gizle($('pr-t' + i), yok); gizle($('rgrid').children[i], yok); }
-  const rs = document.querySelector('.card.rates h2 small'); if (rs) rs.textContent = `${n} kompost sensörü · takılı olmayan "—" görünür`;
-  gizle($('g-v-p'), !var_(u, 'IN-P1')); gizle($('pr-p'), !var_(u, 'IN-P1')); gizle($('g-v-o2'), !var_(u, 'IN-O1')); gizle($('pr-o2'), !var_(u, 'IN-O1'));
+  if (!var_(u, 'IN-S1')) { if (LIVE.bag) setT('statusText', bagli(u) ? 'CANLI • FAN DURUMU PLC’DEN GELMİYOR' : `CANLI • ${u} PLC’YE BAĞLI DEĞİL`); const r = $('rotor'); if (r) r.style.animation = 'none'; }
+  [['k-q', 'IN-Q1'], ['k-v', 'IN-Q1'], ['k-f', 'IN-F1'], ['k-p', 'IN-KW'], ['k-e', 'IN-K1']].forEach(([id, k]) => { if (!var_(u, k)) { setT(id, '—'); setT(id + '-sub', YOK); } });
+  ['s-run', 's-stop', 's-sp', 's-up', 's-lo'].forEach(id => { const el = $(id); if (el) { el.value = ''; el.placeholder = '—'; const n = el.closest('label').querySelector('small'); if (n) n.textContent = 'PLC listesinde bu ayarın adresi yok'; } });
+  const sm = $('s-mode'); if (sm) { sm.disabled = true; sm.value = dg(u, 'IN-MOD-MANUEL') === 5 ? 'manual' : 'auto'; setT('s-mode-note', bagli(u) ? 'PLC’den okunur · değiştirmek: Elle kumanda kartı' : YOK); }
+  setT('setFor', `${u} · ${modu(u)}`);
+  if (!var_(u, 'IN-S1')) { setT('cState', '—'); setT('cLeft', 'Fan durumu PLC’den gelmiyor'); setT('cWhy', modu(u).toLocaleLowerCase('tr')); setT('cRun', '—'); }
+  if (!LIVE.mesaj) setT('manNote', var_(u, 'CMD-FAN') ? 'Komut saha bilgisayarı üzerinden PLC’ye gider (2 = çalıştır, 6 = durdur). Fanın döndüğü PLC’den okunamıyor; panodan doğrulayın.' : 'Bu bunker için PLC listesinde fan komutu yok.');
+  document.querySelectorAll('#stages .stg').forEach((e, i) => { e.classList.remove('active', 'done'); setT('rs-' + i, ''); });
+  setT('actName', 'PLC ETAP BİLDİRMİYOR'); setT('actSpan', 'Etap bilgisi PLC listesinde yok'); setT('elGoal', 'Etap ve süre PLC’den gelmiyor');
+  document.querySelectorAll('.stage-row small, .stage-row .hint').forEach(x => { if (/simülasyonu başlatmak/.test(x.textContent)) x.textContent = 'etap bilgisi PLC’den gelmiyor'; });
   const ah = document.querySelector('#alarmPanel h2.sec'); if (ah && ah.firstChild) ah.firstChild.textContent = 'ALARMLAR ';
-  [['k-q', 'IN-Q1'], ['k-v', 'IN-Q1'], ['k-f', 'IN-F1'], ['k-p', 'IN-KW'], ['k-e', 'IN-K1']].forEach(([id, k]) => gizle($(id) && $(id).closest('.card'), !var_(u, k)));
-  ['.card.ana', '.card.settings', '.cyc-row', '.stage-row'].forEach(s => gizle(document.querySelector(s), true));
 }
 async function yazKomut(kod, deger){
   const r = await fetch('/api/yaz', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ kod, deger }) });
@@ -1060,11 +1062,12 @@ async function yazKomut(kod, deger){
 async function fanKomut(calis){
   const u = `B${sel+1}`, b = B[sel], hiz = b.hiz ?? 100;
   if (LIVE.rol && !['operator','yonetici'].includes(LIVE.rol)) { LIVE.mesaj = 'Bu işlem için operatör yetkisi gerekli'; render(); return; }
-  if (!confirm(calis ? `${u} fanı %${hiz} hızla çalıştırılsın mı? PLC 7 dk sınırını yine uygular.` : `${u} fanı durdurulsun mu?`)) return;
+  if (!confirm(calis ? (LIVE.kodlar.has(`${u}-CMD-FAN`) ? `${u} fanı çalıştırılsın mı? PLC’ye çalıştır komutu (2) yazılır.` : `${u} fanı %${hiz} hızla çalıştırılsın mı? PLC 7 dk sınırını yine uygular.`) : `${u} fanı durdurulsun mu?`)) return;
   LIVE.gonderiliyor = true; LIVE.mesaj = calis ? `${u} fanı için komut gönderiliyor…` : `${u} fanı durduruluyor…`; render();
   try {
-    if (calis) await yazKomut(`${u}-OUT-F1`, hiz);
-    await yazKomut(`${u}-OUT-S1`, calis ? 1 : 0);
+    if (LIVE.kodlar.has(`${u}-CMD-FAN`)) await yazKomut(`${u}-CMD-FAN`, calis ? 2 : 6);   // MAKOM listesi: tek register, 2 = çalıştır, 6 = durdur
+    else { if (calis) await yazKomut(`${u}-OUT-F1`, hiz);
+    await yazKomut(`${u}-OUT-S1`, calis ? 1 : 0); }
     LIVE.mesaj = `${u}: komut PLC’ye yazıldı (${new Date().toLocaleTimeString('tr-TR',{hour12:false})}). Fan durumu PLC’nin geri bildiriminden gösterilir.`;
   } catch (e) { LIVE.mesaj = `${u}: komut gönderilemedi · ${e.message}`; }
   LIVE.gonderiliyor = false; render();

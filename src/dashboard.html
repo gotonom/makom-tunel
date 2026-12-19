@@ -1188,17 +1188,15 @@ function liveRender(){
     : `<li class="none">${LIVE.bag ? 'Aktif alarm yok.' : 'PLC bağlantısı yok, alarm okunamıyor.'}</li>`;
   if (LIVE.sade) sadeRender();
 }
-/* Sade canlı görünüm: PLC haritasında tünel parametreleri (PAR-…) yoksa, yani MAKOM'un gerçek PLC listesiyle çalışırken,
-   PLC'nin vermediği kartlar (etap, hedef, debi, güç, enerji) gizlenir; fan durumu tahmin edilmez. */
+/* Gerçek PLC listesiyle canlı görünüm: düzen simülasyonla bire bir kalır; PLC'nin vermediği değer tahmin edilmez. */
 function sadeRender(){
   const a = LIVE.son, u = `R${LIVE.n}`, var_ = k => LIVE.kodlar.has(`${u}-${k}`), dg = k => { const x = a && a.d[`${u}-${k}`]; return x && x[2] === 'iyi' ? x[0] : null; };
   const gizle = (el, g) => { if (el) el.style.display = g ? 'none' : ''; };
   const mod = dg('IN-MOD-MANUEL') === 5 ? 'MANUEL MOD' : dg('IN-MOD-MANUEL') === 6 ? 'MANUEL MOD KAPALI' : 'MOD: PLC BİLDİRMİYOR';
   if (LIVE.bag && !var_('IN-S1-A') && !var_('IN-S1')) setT('statusText', `CANLI • ${mod} • FAN DURUMU PLC'DEN GELMİYOR`);
+  // Hiçbir bölüm gizlenmez (simülasyonla bire bir düzen); PLC'nin vermediği değer "—" ve "PLC'den gelmiyor" yazar.
   const kp = document.querySelectorAll('.row.kpis .card.kpi');
-  [['IN-Q1'], ['IN-Q1'], ['IN-KW-A', 'IN-KW'], ['IN-K1-A', 'IN-K1']].forEach((k, i) => gizle(kp[i], !k.some(var_)));
-  gizle(document.querySelector('.row.kpis'), [...kp].every(e => e.style.display === 'none'));
-  ['.row.cmds', '.card.recipe', '.row.status-row'].forEach(s => gizle(document.querySelector(s), true));
+  [['IN-Q1'], ['IN-Q1'], ['IN-KW-A', 'IN-KW'], ['IN-K1-A', 'IN-K1']].forEach((k, i) => { if (kp[i] && !k.some(var_)) { const v = kp[i].querySelector('.vl [id]') || kp[i].querySelector('[id]'), s = kp[i].querySelector('.sub'); if (v) v.textContent = '—'; if (s) s.textContent = 'PLC’den gelmiyor'; } });
 }
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 function startLive(j){

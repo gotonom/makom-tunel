@@ -810,12 +810,20 @@ function startLive(j){
   const mb = document.createElement('script'); mb.src = '/canli-bar.js'; mb.onload = () => window.MakomBar && MakomBar.kur(j); document.head.appendChild(mb);
   document.querySelector('.eyebrow').lastChild.textContent = `Tesis kontrol merkezi · canlı · ${j.bulut ? 'bulut' : 'saha'} · gerçek PLC verisi`;
   $('speedSeg').style.display = 'none'; $('restartBtn').style.display = 'none';
-  document.querySelector('section.conv').style.display = 'none'; $('queue').closest('section').style.display = 'none'; $('gantt').closest('section').style.display = 'none'; document.querySelector('.bottom').style.display = 'none';
+  // Hiçbir bölüm gizlenmez. Örnek planlamadan gelen içerik (çipler, sıradaki işler, takvim çubukları, enerji) gerçek veri
+  // olmadığı için boş durumla gösterilir: parti kayıtları ve enerji ölçümü geldikçe dolacak yerler.
+  const bos = m => `<li class="empty">${m}</li>`, yazi = (svg, m) => { svg.setAttribute('viewBox', '0 0 900 120'); svg.style.height = '120px'; svg.innerHTML = `<text x="450" y="64" text-anchor="middle" font-size="16" fill="var(--muted)">${m}</text>`; };
+  document.querySelectorAll('#lanes .chipu').forEach(e => e.remove());
+  document.querySelector('section.conv .aside').textContent = 'Parti kaydı girildikçe dolar · Üretim sayfası';
+  $('queue').innerHTML = bos('Planlı iş yok: reçete programı ve parti kaydı henüz girilmedi.');
+  yazi($('gantt'), 'Üretim takvimi parti kayıtlarından oluşur; henüz kayıt yok.');
+  yazi($('energy'), 'Fan gücü PLC’den gelmiyor (sürücü güç ve enerji adresleri listede yok).'); setT('eAside', '—');
+  $('split').innerHTML = '<p class="note">Enerji sayaçları PLC listesinde yok; PLC ekibi eklediğinde alan bazında burada görünür.</p>';
   const st = document.createElement('style'); st.textContent = '.plc table{width:100%;border-collapse:collapse;font-size:13.5px}.plc th{text-align:left;font:600 11px var(--f-mono,monospace);letter-spacing:.08em;color:var(--muted);padding:6px 10px;text-transform:uppercase}.plc td{padding:8px 10px;border-top:1px solid var(--line);vertical-align:middle}.plc td small{display:block;color:var(--muted);font-size:11.5px}.plc .yz{font:700 11px var(--f-mono,monospace);padding:3px 8px;border-radius:99px;background:var(--bg-2);color:var(--ink-2)}.plc .yz.y{background:#fbbf24;color:#1c1917}.plc .tw{overflow-x:auto;padding:0 10px 12px}.plc .mono{font-family:var(--f-mono,ui-monospace,monospace)}';
   document.head.appendChild(st);
   const sec = document.createElement('section'); sec.className = 'card plc'; sec.setAttribute('aria-label', 'PLC adresleri');
   sec.innerHTML = `<div class="ch"><h2>PLC adresleri <small>MAKOM listesi · canlı değerler</small></h2><a class="aside" href="/admin/sinyaller">Tümü ve ayrıntı →</a></div><div class="tw"><table><thead><tr><th>Adres</th><th>Tanım</th><th>Erişim</th><th style="text-align:right">PLC’de şu an</th></tr></thead><tbody id="plcRows"></tbody></table></div>`;
-  document.querySelector('.mid').insertBefore(sec, document.querySelector('.mid .side'));
+  document.querySelector('.mid').after(sec);
   legend('yardLegend', [{n:'Otonom mod', c:MODC.otonom}, {n:'Manuel mod', c:MODC.manuel}, {n:'Mod bildirilmiyor', c:MODC.yok}, {n:'PLC’ye bağlı değil', c:'#475569'}]);
   legend('farmLegend', [{n:'Üretim odaları henüz PLC’ye bağlı değil', c:'#334155'}]);
   document.querySelectorAll('.card.map .aside').forEach((a, i) => a.textContent = i ? '' : 'Bağlı bunker ya da tünele dokunun: yönetim paneli açılır');
