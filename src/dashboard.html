@@ -1194,6 +1194,9 @@ function sadeRender(){
   const gizle = (el, g) => { if (el) el.style.display = g ? 'none' : ''; };
   const mod = dg('IN-MOD-MANUEL') === 5 ? 'MANUEL MOD' : dg('IN-MOD-MANUEL') === 6 ? 'MANUEL MOD KAPALI' : 'MOD: PLC BİLDİRMİYOR';
   if (LIVE.bag && !var_('IN-S1-A') && !var_('IN-S1')) setT('statusText', `CANLI • ${mod} • FAN DURUMU PLC'DEN GELMİYOR`);
+  // PLC listesinde olmayan kompost probu "sapmalı" sayılmaz: kutusu yalnız boş (—) görünür
+  let sapan = 0; for (let i = 0; i < 4; i++) { const g = $('g-v-tc' + i); if (!var_(`IN-T${i+1}`)) { if (g) g.classList.remove('dev'); } else if (!s.valid[i]) sapan++; }
+  if (!sapan) $('devNote').classList.remove('on');
   // Hiçbir bölüm gizlenmez (simülasyonla bire bir düzen); PLC'nin vermediği değer "—" ve "PLC'den gelmiyor" yazar.
   const kp = document.querySelectorAll('.row.kpis .card.kpi');
   [['IN-Q1'], ['IN-Q1'], ['IN-KW-A', 'IN-KW'], ['IN-K1-A', 'IN-K1']].forEach((k, i) => { if (kp[i] && !k.some(var_)) { const v = kp[i].querySelector('.vl [id]') || kp[i].querySelector('[id]'), s = kp[i].querySelector('.sub'); if (v) v.textContent = '—'; if (s) s.textContent = 'PLC’den gelmiyor'; } });
