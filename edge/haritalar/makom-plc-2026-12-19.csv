@@ -15,7 +15,7 @@ R2-IN-T3;Tünel NTC3;HR;40103;int16;0,1;;°C;;;;;;;;;;TUNEL NTC3;DERECE x10;OKU
 R2-IN-T5;Tünel giriş havası (T_INLET) · MAKOM listesinde NTC4;HR;40104;int16;0,1;;°C;;;;;;;;;;TUNEL NTC4;DERECE x10;OKU
 R2-IN-TK5;Tünel NTC5;HR;40105;int16;0,1;;°C;;;;;;;;;;TUNEL NTC5;DERECE x10;OKU
 R2-IN-TK6;Tünel NTC6;HR;40106;int16;0,1;;°C;;;;;;;;;;TUNEL NTC6;DERECE x10;OKU
-R2-IN-TG;Tünel giriş NTC (listede ayrı adres; prob takılı değil);HR;40107;int16;0,1;;°C;;;;;;;;;;TUNEL GİRİŞ NTC;DERECE x10;OKU
+R2-IN-TG;Tünel giriş NTC (listede ayrı adres, prob takılı değil);HR;40107;int16;0,1;;°C;;;;;;;;;;TUNEL GİRİŞ NTC;DERECE x10;OKU
 R2-IN-T7;Tünel çıkış NTC;HR;40108;int16;0,1;;°C;;;;;;;;;;TUNEL ÇIKIŞ NTC;DERECE x10;OKU
 R2-OUT-D-A;Tünel damper hedefi (PLC'de YAZ, 1-100);HR;40114;int16;1;;%;evet;1;100;;;;;;;TUNEL DAMPER %;1-100;YAZ
 R2-OUT-F1-A;Tünel fan hızı hedefi (PLC'de YAZ, 1-100);HR;40118;int16;1;;%;evet;1;100;;;;;;;TUNEL FAN HIZI %;1-100;YAZ
