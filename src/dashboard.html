@@ -1138,7 +1138,7 @@ function liveApply(a){
   LIVE.hmin = hmin; LIVE.hmax = hmax;
   s.since = {}; s.alarms.forEach(x => s.since[x.k] = 0);
   render(); liveRender();
-  if (window.MakomBar) { MakomBar.komutKart($('manualPanel'), u, tunelKomut(u), LIVE.durum); MakomBar.komutGuncelle(a, u); }
+  if (window.MakomBar) { MakomBar.komutKart($('manualPanel'), u, MakomBar.haritaKomut(LIVE.durum, u), LIVE.durum); MakomBar.komutGuncelle(a, u); }
 }
 const TUNEL_KOMUT = [
   { ad:'Fan A', tur:'bool', kod:'OUT-S1-A', geri:'IN-S1-A' }, { ad:'Fan A hızı', tur:'yuzde', kod:'OUT-F1-A', geri:'IN-F1-A-APP' },
@@ -1186,15 +1186,26 @@ function liveRender(){
   $('alList').innerHTML = s.alarms.length
     ? s.alarms.map(a => `<li class="${a.sev}"><i class="sev ${a.sev}">${{crit:'KRİTİK',warn:'UYARI',info:'BİLGİ'}[a.sev]}</i><b>${esc(a.msg)}</b><small class="num">${new Date(a.geldi).toLocaleTimeString('tr-TR',{hour12:false})}${a.dondu ? ' · düzeldi, onay bekliyor' : ''}</small><span>Yapılacak: ${esc(a.resp)}</span></li>`).join('')
     : `<li class="none">${LIVE.bag ? 'Aktif alarm yok.' : 'PLC bağlantısı yok, alarm okunamıyor.'}</li>`;
+  if (LIVE.sade) sadeRender();
+}
+/* Sade canlı görünüm: PLC haritasında tünel parametreleri (PAR-…) yoksa, yani MAKOM'un gerçek PLC listesiyle çalışırken,
+   PLC'nin vermediği kartlar (etap, hedef, debi, güç, enerji) gizlenir; fan durumu tahmin edilmez. */
+function sadeRender(){
+  const a = LIVE.son, u = `R${LIVE.n}`, var_ = k => LIVE.kodlar.has(`${u}-${k}`), dg = k => { const x = a && a.d[`${u}-${k}`]; return x && x[2] === 'iyi' ? x[0] : null; };
+  const gizle = (el, g) => { if (el) el.style.display = g ? 'none' : ''; };
+  const mod = dg('IN-MOD-MANUEL') === 5 ? 'MANUEL MOD' : dg('IN-MOD-MANUEL') === 6 ? 'MANUEL MOD KAPALI' : 'MOD: PLC BİLDİRMİYOR';
+  if (LIVE.bag && !var_('IN-S1-A') && !var_('IN-S1')) setT('statusText', `CANLI • ${mod} • FAN DURUMU PLC'DEN GELMİYOR`);
+  const kp = document.querySelectorAll('.row.kpis .card.kpi');
+  [['IN-Q1'], ['IN-Q1'], ['IN-KW-A', 'IN-KW'], ['IN-K1-A', 'IN-K1']].forEach((k, i) => gizle(kp[i], !k.some(var_)));
+  gizle(document.querySelector('.row.kpis'), [...kp].every(e => e.style.display === 'none'));
+  ['.row.cmds', '.card.recipe', '.row.status-row'].forEach(s => gizle(document.querySelector(s), true));
 }
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 function startLive(j){
-  // PLC haritasında bu sayfanın kullandığı parametreler yoksa şema simülasyon değerleriyle dolar: yanıltmasın diye
-  // yalnız PLC'nin verdiğini gösteren canlı ünite sayfasına geçilir.
-  if (!((j.harita && j.harita.sinyaller) || []).some(s => /^R\d+-PAR-/.test(s.kod))) { location.replace('/unite#' + ('R' + ((/^#t([1-9])$/.exec(location.hash) || [])[1] || 1))); return; }
   // üstte canlı sayfalar menüsü
   const mb = document.createElement('script'); mb.src = '/canli-bar.js'; mb.onload = () => window.MakomBar && MakomBar.kur(j); document.head.appendChild(mb);
   LIVE = { n: liveTunel(), son: null, bag: false, alarmlar: (j.alarmlar && j.alarmlar.aktif) || [], programlar: j.programlar || {}, bulut: j.bulut === true, durum: j };
+  LIVE.kodlar = new Set(((j.harita && j.harita.sinyaller) || []).map(s => s.kod)); LIVE.sade = ![...LIVE.kodlar].some(k => /^R\d+-PAR-/.test(k));
   Object.keys(SC).forEach(k => SC[k] = false); MAN.fan.on = MAN.damper.on = false;
   const dt = $('demoTag'); dt.textContent = LIVE.bulut ? 'CANLI · BULUT' : 'CANLI · PLC'; dt.style.background = '#1b7f4b'; dt.style.color = '#fff';
   document.querySelector('.card.demo').hidden = true; $('manualPanel').hidden = true; $('scList').hidden = true; $('clearSc').hidden = true;

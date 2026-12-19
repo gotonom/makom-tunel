@@ -724,9 +724,9 @@ function buildMimic(){
         <circle cx="150" cy="372" r="7" fill="#d4dde8"/>`;
   g += arrow(40,372,'r',0) + arrow(232,372,'r',1) + arrow(274,372,'r',2);
   // P_BUNKER on the header pipe, O2 into the pile
-  g += `<line class="probe" x1="318" y1="300" x2="318" y2="372"/><rect class="probe-tip" x="312" y="364" width="12" height="12" rx="3"/>`;
-  g += `<line class="probe" x1="560" y1="300" x2="560" y2="342"/><rect class="probe-tip" x="556" y="336" width="8" height="14" rx="3"/>`;
-  for (let i=0;i<NPROBE;i++) g += `<line class="probe" x1="${PX(i)}" y1="80" x2="${PX(i)}" y2="232"/><rect class="probe-tip" x="${PX(i)-4}" y="226" width="8" height="14" rx="3"/>`;
+  g += `<g id="pr-p"><line class="probe" x1="318" y1="300" x2="318" y2="372"/><rect class="probe-tip" x="312" y="364" width="12" height="12" rx="3"/></g>`;
+  g += `<g id="pr-o2"><line class="probe" x1="560" y1="300" x2="560" y2="342"/><rect class="probe-tip" x="556" y="336" width="8" height="14" rx="3"/></g>`;
+  for (let i=0;i<NPROBE;i++) g += `<g id="pr-t${i}"><line class="probe" x1="${PX(i)}" y1="80" x2="${PX(i)}" y2="232"/><rect class="probe-tip" x="${PX(i)-4}" y="226" width="8" height="14" rx="3"/></g>`;
   // labels
   g += `<rect x="6" y="300" width="130" height="40" rx="4" fill="#fff" stroke="var(--line)"/><text class="tag-lbl" x="71" y="316" text-anchor="middle" style="font-size:15px">TAZE HAVA</text><text class="tag-lbl" x="71" y="333" text-anchor="middle" style="font-size:15px">GİRİŞİ</text>
         <rect x="120" y="258" width="60" height="26" rx="4" fill="#fff" stroke="var(--line)"/><text class="tag-lbl" x="150" y="277" text-anchor="middle" style="font-size:16px">FAN</text>
@@ -984,6 +984,7 @@ function liveApply(a){
     b.since = {};
   });
   render(); liveRender();
+  if (window.MakomBar && MakomBar.komutKart) { const u = `B${sel+1}`; MakomBar.komutKart(document.querySelector('section.mimic'), u, MakomBar.haritaKomut(LIVE.durum, u), LIVE.durum); MakomBar.komutGuncelle(a, u); }
 }
 const escH = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 function liveRender(){
@@ -1003,6 +1004,27 @@ function liveRender(){
   setT('k-mode-sub', b.live && b.live.auto === 0 ? 'Pano anahtarı Manuel: PLC bilgisayarı yok sayar' : `Değerler PLC'den saniyede bir · ${LIVE.yazma ? 'yazma açık' : 'bilgisayar yazmıyor'}`);
   setT('k-p-sub', 'Sürücüden ölçülen anlık güç');
   setT('k-v-sub', 'Ölçülen debiden, Ø kanal varsayımıyla');
+  if (LIVE.sade) sadeRender();
+}
+/* Sade canlı görünüm: PLC haritasında bu sayfanın parametreleri (PAR-…) yoksa, yani MAKOM'un gerçek PLC listesiyle
+   çalışırken, simülasyondan kalan her şey gizlenir. Şema, problar ve elle kumanda kalır; PLC'nin vermediği bilgi
+   "PLC'den gelmiyor" diye yazar, tahmin gösterilmez. */
+function sadeRender(){
+  const a = LIVE.son, var_ = (u, k) => LIVE.kodlar.has(`${u}-${k}`), dg = (u, k) => { const x = a && a.d[`${u}-${k}`]; return x && x[2] === 'iyi' ? x[0] : null; };
+  const modu = u => dg(u, 'IN-MOD-OTONOM') === 5 ? 'OTONOM MOD' : dg(u, 'IN-MOD-MANUEL') === 5 ? 'MANUEL MOD' : 'MOD: PLC BİLDİRMİYOR';
+  const u = `B${sel+1}`, gizle = (el, g) => { if (el) el.style.display = g ? 'none' : ''; };
+  document.querySelectorAll('#bsel button, #overview .ovb').forEach(e => gizle(e, !LIVE.uniteler.includes(+e.dataset.i)));
+  document.querySelectorAll('#overview .ovb').forEach(e => { const x = `B${+e.dataset.i + 1}`, st = e.querySelector('.st'), fn = e.querySelector('.fn');
+    if (st) st.textContent = modu(x); if (fn && !var_(x, 'IN-S1')) fn.textContent = 'Fan durumu PLC\'den gelmiyor'; });
+  setT('mStageLbl', modu(u)); setT('k-mode', modu(u).replace('MOD: ', ''));
+  if (!var_(u, 'IN-S1')) { setT('statusText', 'CANLI • FAN DURUMU PLC\'DEN GELMİYOR'); const r = $('rotor'); if (r) r.style.animation = 'none'; }
+  let n = 0;
+  for (let i = 0; i < NPROBE; i++) { const yok = !var_(u, `IN-T${i+1}`); if (!yok) n++; gizle($('g-v-t' + i), yok); gizle($('pr-t' + i), yok); gizle($('rgrid').children[i], yok); }
+  const rs = document.querySelector('.card.rates h2 small'); if (rs) rs.textContent = `${n} kompost sensörü · takılı olmayan "—" görünür`;
+  gizle($('g-v-p'), !var_(u, 'IN-P1')); gizle($('pr-p'), !var_(u, 'IN-P1')); gizle($('g-v-o2'), !var_(u, 'IN-O1')); gizle($('pr-o2'), !var_(u, 'IN-O1'));
+  const ah = document.querySelector('#alarmPanel h2.sec'); if (ah && ah.firstChild) ah.firstChild.textContent = 'ALARMLAR ';
+  [['k-q', 'IN-Q1'], ['k-v', 'IN-Q1'], ['k-f', 'IN-F1'], ['k-p', 'IN-KW'], ['k-e', 'IN-K1']].forEach(([id, k]) => gizle($(id) && $(id).closest('.card'), !var_(u, k)));
+  ['.card.ana', '.card.settings', '.cyc-row', '.stage-row'].forEach(s => gizle(document.querySelector(s), true));
 }
 async function yazKomut(kod, deger){
   const r = await fetch('/api/yaz', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ kod, deger }) });
@@ -1025,13 +1047,12 @@ async function fanKomut(calis){
   clearTimeout(LIVE.mesajZ); LIVE.mesajZ = setTimeout(() => { LIVE.mesaj = ''; render(); }, 12000);
 }
 function startLive(j){
-  // PLC haritasında bu sayfanın kullandığı parametreler yoksa şema simülasyon değerleriyle dolar: yanıltmasın diye
-  // yalnız PLC'nin verdiğini gösteren canlı ünite sayfasına geçilir.
-  if (!((j.harita && j.harita.sinyaller) || []).some(s => /^B\d+-PAR-/.test(s.kod))) { location.replace('/unite#' + ('B' + ((/^#b([1-9])$/.exec(location.hash) || [])[1] || 1))); return; }
   // üstte canlı sayfalar menüsü
   const mb = document.createElement('script'); mb.src = '/canli-bar.js'; mb.onload = () => window.MakomBar && MakomBar.kur(j); document.head.appendChild(mb);
   LIVE = { t:0, bag:false, yazma: !!(j.ayar && j.ayar.yazma), bulut: j.bulut === true, remote:false, mesaj:'', gonderiliyor:false,
-    programlar: j.programlar || {}, alarmlar: (j.alarmlar && j.alarmlar.aktif) || [], rol: j.bulut ? j.ben && j.ben.rol : null };
+    programlar: j.programlar || {}, alarmlar: (j.alarmlar && j.alarmlar.aktif) || [], rol: j.bulut ? j.ben && j.ben.rol : null, durum: j };
+  const kodL = ((j.harita && j.harita.sinyaller) || []).map(s => s.kod);
+  LIVE.kodlar = new Set(kodL); LIVE.sade = !kodL.some(k => /^B\d+-PAR-/.test(k)); LIVE.uniteler = B.map(b => b.i).filter(i => kodL.some(k => k.startsWith(`B${i+1}-`)));
   B.forEach(b => { b.stageStart = b.t; b.cycles = []; b.hist = []; b.rates = Array(NPROBE).fill(0); b.o2min = 99; b.onElapsed = 0; b.mode = 'auto'; b.manualOn = false; });
   const dt = $('demoTag'); dt.textContent = LIVE.bulut ? 'CANLI · BULUT' : 'CANLI · PLC'; dt.style.background = 'var(--ok)'; dt.style.color = '#fff';
   document.querySelector('.card.demo').hidden = true;

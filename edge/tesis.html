@@ -69,6 +69,14 @@ html[data-tema="koyu"] .hat{background:linear-gradient(135deg,#101b38,#15244a)}
 .prob{display:flex;gap:2px;margin-top:6px;height:18px;align-items:flex-end}
 .prob i{flex:1;border-radius:2px;background:#cfd6e4;min-height:3px}
 
+/* PLC sinyal listesi (kart/kanal bilgisi haritada yokken raf yerine) */
+.pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:8px}
+.pl-s{display:grid;grid-template-columns:58px 1fr auto;grid-template-areas:"a t e" "a d d";gap:2px 10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer}
+.pl-s:hover,.pl-s:focus-visible{border-color:var(--btn);outline:0}
+.pl-a{grid-area:a;font:600 14px ui-monospace,Menlo,monospace;color:var(--vurgu)}
+.pl-t{grid-area:t;min-width:0}.pl-t b{display:block;font-size:13.5px}.pl-t small{display:block;color:var(--mut);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-s .etiket{grid-area:e}.e-yz{background:#e0a100;color:#1c1c1c}
+.pl-d{grid-area:d;font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}.pl-d.sol{color:var(--mut);font-size:14px;font-weight:500}
 /* ---------- PLC rafı ---------- */
 .raf-kap{background:var(--raf);border-radius:16px;padding:18px 18px 22px;color:var(--yazi);box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 14px 34px rgba(16,22,34,.25)}
 .raf-ust{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
@@ -250,7 +258,7 @@ function hatCiz() {
 // ünite kartına tıklayınca o ünitenin operatör paneli açılır
 function panelAdresi(u) {
   const c = M.sinif(u), n = +u.replace(/\D/g, '');
-  if (!M.kodlar || ![...M.kodlar.keys()].some(k => k.startsWith(u + '-PAR-'))) return `/unite#${u}`;   // PLC bu ünite için parametre vermiyorsa şema sayfası simülasyonla dolar
+  if (c === 'O' && (!M.kodlar || ![...M.kodlar.keys()].some(k => k.startsWith(u + '-PAR-')))) return `/unite#${u}`;
   return c === 'B' ? `/bunker.html#b${n}` : c === 'R' ? `/tunel.html#t${n}` : c === 'O' ? `/oda.html#oda${String(n).padStart(2, '0')}` : `/ayarlar#${u}`;
 }
 const ONC_SIRA = ['kritik', 'yuksek', 'orta', 'dusuk'];
@@ -260,10 +268,13 @@ function unitOzet(u) {
   const etkin = hepsi.filter(a => a.durum === 'aktif').sort((x, y) => ONC_SIRA.indexOf(x.oncelik) - ONC_SIRA.indexOf(y.oncelik));
   const t = k => v(`${u}-${k}`);
   let ana, alt = [], problar = [], fan = null;
-  if (c === 'B') { problar = [1, 2, 3, 4, 5, 6, 7, 8].map(i => t(`IN-T${i}`)); ana = ortalama(problar); alt = [`O₂ %${f1(t('IN-O1'))}`, `fan %${f1(t('IN-F1'), 0)}`]; fan = t('IN-S1'); }
-  else if (c === 'R') { problar = [1, 2, 3, 4].map(i => t(`IN-T${i}`)); ana = ortalama(problar); alt = [`hava ${f1(t('IN-T5'))}`, `O₂ %${f1(t('IN-O1'))}`, `NH₃ ${f1(t('IN-N1'), 0)}`]; const fa = t('IN-S1-A'), fb = t('IN-S1-B'); fan = fa == null && fb == null ? null : (fa || fb) ? 1 : 0; }
+  const varMi = k => !!M.sinyal(`${u}-${k}`), kod5 = k => { const s = M.sinyal(`${u}-${k}`), x = t(k); return s && s.secenek && x === 5; };
+  const ekle = (k, yazi) => { if (varMi(k)) alt.push(yazi); };
+  if (c === 'B') { problar = [1, 2, 3, 4, 5, 6, 7, 8].filter(i => varMi(`IN-T${i}`)).map(i => t(`IN-T${i}`)); ana = ortalama(problar); ekle('IN-O1', `O₂ %${f1(t('IN-O1'))}`); ekle('IN-F1', `fan %${f1(t('IN-F1'), 0)}`); fan = varMi('IN-S1') ? t('IN-S1') : null; }
+  else if (c === 'R') { problar = [1, 2, 3, 4].filter(i => varMi(`IN-T${i}`)).map(i => t(`IN-T${i}`)); ana = ortalama(problar); ekle('IN-T5', `giriş havası ${f1(t('IN-T5'))} °C`); ekle('IN-O1', `O₂ %${f1(t('IN-O1'))}`); ekle('IN-N1', `NH₃ ${f1(t('IN-N1'), 0)}`); const fa = t('IN-S1-A'), fb = t('IN-S1-B'); fan = fa == null && fb == null ? null : (fa || fb) ? 1 : 0; }
   else if (c === 'O') { ana = t('IN-T1'); problar = [2, 3, 4, 5, 6].map(i => t(`IN-T${i}`)); alt = [`nem %${f1(t('IN-RH1'), 0)}`, `CO₂ ${f1(t('IN-C1'), 0)}`]; fan = t('IN-S1'); }
   else { ana = t('IN-T1'); alt = [`nem %${f1(t('IN-RH1'), 0)}`]; }
+  if (varMi('IN-MOD-OTONOM') || varMi('IN-MOD-MANUEL')) alt.unshift(kod5('IN-MOD-OTONOM') ? 'otonom mod' : kod5('IN-MOD-MANUEL') ? 'manuel mod' : 'mod bildirilmiyor');
   const okunan = problar.filter(x => x != null), maks = okunan.length > 1 ? Math.max(...okunan) : null, eksik = problar.length - okunan.length;
   const okunuyor = M.durum.harita.sinyaller.some(s => s.kod.startsWith(u + '-') && kal(s.kod) === 'iyi');
   const durum = !okunuyor ? 'd-off' : etkin.some(a => a.oncelik === 'kritik' || a.oncelik === 'yuksek') ? 'd-bad' : etkin.length ? 'd-warn' : hepsi.some(a => !a.onay) ? 'd-ack' : 'd-ok';
@@ -274,7 +285,7 @@ function tesisCiz() {
   for (const u of us) (sinif[M.sinif(u)] ||= []).push(u);
   let h = '';
   for (const [c, l] of Object.entries(sinif)) {
-    h += `<div class="sinif"><h3>${esc(M.SINIF_ADI[c] || c)}</h3><div class="kartlar">${l.map(u => { const n = { B: 8, R: 4, O: 5 }[c] || 0;
+    h += `<div class="sinif"><h3>${esc(M.SINIF_ADI[c] || c)}</h3><div class="kartlar">${l.map(u => { const n = unitOzet(u).problar.length;
       return `<div class="uk" data-u="${esc(u)}"><div class="bas"><a class="uk-ad" href="${panelAdresi(u)}">${esc(u)}</a><span><span class="fanl"></span> <span class="rz gizli"></span></span></div>
         <div class="buyuk"><span class="ana">—</span><small>°C</small></div><div class="maks"></div><div class="alt"></div>
         ${n ? `<div class="prob" aria-hidden="true">${'<i></i>'.repeat(n)}</div>` : ''}
@@ -303,13 +314,13 @@ function tesisGuncelle() {
     else if (o.hepsi.some(a => !a.onay)) { rz.className = 'rz bos'; rz.textContent = '✓'; rz.title = 'Düzelmiş alarm onay bekliyor'; }
     else rz.className = 'rz gizli';
     k.querySelector('.ana').textContent = f1(o.ana);
-    k.querySelector('.maks').textContent = o.maks != null ? `en yüksek ${f1(o.maks)} °C${o.eksik ? ` · ${o.eksik} prob okunmuyor` : ''}` : o.eksik ? `${o.eksik} prob okunmuyor` : '';
+    k.querySelector('.maks').textContent = o.maks != null ? `${o.problar.length - o.eksik} prob ortalaması · en yüksek ${f1(o.maks)} °C${o.eksik ? ` · ${o.eksik} prob takılı değil` : ''}` : o.eksik ? `${o.problar.length} probdan ${o.problar.length - o.eksik} tanesi okunuyor` : '';
     k.querySelector('.alt').textContent = o.alt.join(' · ');
     const pr = o.problar.filter(x => x != null), lo = Math.min(...pr), mn = lo - 1, mx = Math.max(Math.max(...pr), lo + 2);
     k.querySelectorAll('.prob i').forEach((i, n) => { const x = o.problar[n];
       i.style.height = (x == null ? 18 : 5 + 13 * (x - mn) / (mx - mn)) + 'px';
       i.style.background = x == null ? 'repeating-linear-gradient(45deg,var(--crit) 0 3px,var(--card) 3px 5px)' : x > ust + 2 ? '#c0262d' : x > ust ? '#e0a100' : 'var(--mut)';
-      i.style.opacity = x == null || x > ust ? '1' : '.45'; i.title = x == null ? 'okunamıyor' : `${f1(x)} °C`; });
+      i.style.opacity = x == null || x > ust ? '1' : '.45'; i.title = x == null ? 'prob takılı değil ya da kopuk' : `${f1(x)} °C`; });
     const p = o.p, oran = p && p.adimSaat > 0 ? Math.min(1, p.gecenMs / (p.adimSaat * 3600000)) : null, pg = k.querySelector('.prog'), cb = k.querySelector('.cubuk');
     if (p && p.durum !== 'bitti') { pg.style.color = ''; pg.textContent = `${p.durum === 'duraklatildi' ? 'duraklatıldı' : p.donmus ? 'saat duruyor' : 'program'} · ${p.adimAd || ''} · ${p.adim + 1}/${p.adimSayisi}`; cb.classList.toggle('gizli', oran == null); if (oran != null) cb.firstElementChild.style.width = (oran * 100).toFixed(1) + '%'; }
     else { pg.style.color = 'var(--mut)'; pg.textContent = 'program yok'; cb.classList.add('gizli'); }
@@ -348,8 +359,26 @@ function rafSecimCiz() {
   $('rafSecim').innerHTML = us.map(u => `<button class="cip${u === secRaf ? ' secili' : ''}" data-u="${esc(u)}">${u === 'SYS' ? 'Sistem' : esc(u)}</button>`).join('');
   $('rafSecim').querySelectorAll('.cip').forEach(b => b.onclick = () => { secRaf = b.dataset.u; rafSecimCiz(); rafCiz(); tesisGuncelle(); });
 }
+function listeCiz() {
+  const u = secRaf || 'SYS', l = sinyaller().filter(s => M.unite(s.kod) === u).sort((a, b) => Number(String(a.adres).split('.')[0]) - Number(String(b.adres).split('.')[0]));
+  $('rafBaslik').textContent = `PLC sinyalleri · ${u === 'SYS' ? 'sistem' : u}`; $('rafAlt').textContent = `${l.length} adres · PLC'den saniyede bir`;
+  $('sanalNot').textContent = 'PLC ekibinin listesindeki adres ve adlarla, PLC\'den o an okunan değerler. Satıra tıklayınca sinyalin ayrıntısı açılır.';
+  document.querySelector('.raf-kap .lejant').style.display = 'none'; kanalEl = new Map();
+  $('raflar').innerHTML = l.length ? `<div class="pl">${l.map(s => `<div class="pl-s" data-k="${esc(s.kod)}" tabindex="0" role="button"><span class="pl-a">${esc(s.adres)}</span><span class="pl-t"><b>${esc(s.mtanim || s.aciklama || s.kod)}</b><small>${esc(s.aciklama && s.mtanim ? s.aciklama : s.kod)}</small></span><span class="etiket ${s.yazma === 'evet' ? 'e-yz' : 'e-ok'}">${s.yazma === 'evet' ? 'YAZ' : 'OKU'}</span><span class="pl-d">—</span></div>`).join('')}</div>` : '<p>Bu ünite için haritada sinyal yok.</p>';
+  $('raflar').querySelectorAll('.pl-s').forEach(el => { el.onclick = () => detayAc(el.dataset.k); el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); detayAc(el.dataset.k); } }; });
+  listeGuncelle();
+}
+function listeGuncelle() {
+  document.querySelectorAll('#raflar .pl-s').forEach(el => {
+    const s = M.sinyal(el.dataset.k), x = M.durum.d[s.kod], q = x ? x[2] : 'yok', d = el.querySelector('.pl-d'), sec = s.secenek && x && s.secenek.find(o => o.v === x[0]);
+    d.textContent = q === 'iyi' ? (s.secenek ? (sec ? `${sec.ad} (${x[0]})` : x[0] === 0 ? 'değer yok (0)' : `${x[0]} · tanımsız`) : M.fmt(x[0], s)) : q === 'gecersiz' ? 'prob takılı değil' : q === 'yok' ? 'veri yok' : 'okunamıyor';
+    d.className = 'pl-d' + (q === 'iyi' ? '' : ' sol');
+  });
+}
 function rafCiz() {
   const R = rafVerisi(), D = M.durum;
+  if (!R.gercek) { $('rafSecim').style.display = ''; return listeCiz(); }
+  document.querySelector('.raf-kap .lejant').style.display = '';
   $('rafSecim').style.display = R.gercek ? 'none' : '';
   $('sanalNot').textContent = R.gercek ? 'Kartlar haritadaki kart_kanal sütunundan dizildi.' : 'Kart/kanal bilgisi henüz haritada yok: sinyaller seçili ünite için türlerine göre sanal kartlara dizildi. PLC ekibinin kart listesi kart_kanal sütununa girilince raf gerçek kart düzenini gösterir.';
   $('rafBaslik').textContent = R.gercek ? 'PLC rafı' : `PLC rafı · ${secRaf === 'SYS' ? 'sistem' : secRaf}`;
@@ -374,6 +403,7 @@ function rafCiz() {
 function kisa(s) { return s.kod.split('-').slice(1).join('-').replace(/^(IN|OUT|PAR)-/, ''); }
 function rafGuncelle(ilk) {
   const D = M.durum;
+  if (document.querySelector('#raflar .pl')) return listeGuncelle();
   for (const [k, el] of kanalEl) {
     const s = M.sinyal(k), x = D.d[k]; if (!s) continue;
     const q = x ? x[2] : 'yok', deger = x ? x[0] : null, ham = x ? x[1] : null;

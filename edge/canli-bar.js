@@ -47,16 +47,29 @@
     // Canlı komut kartı (tünel ve oda panelleri). tanim: [{ ad, tur: 'bool'|'yuzde'|'secenek', kod, geri, min, secenek }], yerinden sonra eklenir.
     // 'secenek': register kod taşır (2 = çalıştır, 6 = durdur); düğmeler haritadaki izinli kodlardan gelir.
     // Yazma sahada kapalıysa veya rol yetmiyorsa kart çıkmaz. Her komut servisin yazma kapısından geçer (aralık, izin listesi).
+    // Ünitenin haritada yazılabilir (yazma = evet) bütün satırlarından komut tanımı: önce kodlu komutlar (mod, çalıştır/durdur), sonra yüzdeler.
+    // Adlar PLC ekibinin listesindeki tanımdan gelir; geri bildirim sinyali haritada varsa durum olarak gösterilir.
+    haritaKomut(durum, unite) {
+      const sin = ((durum || {}).harita || {}).sinyaller || [], kod = new Map(sin.map(x => [x.kod, x]));
+      const ad = x => { const t = (x.mtanim || x.aciklama || x.kod).replace(/\s*\(.*$/, ''); return t.charAt(0) + t.slice(1).toLocaleLowerCase('tr'); };
+      return sin.filter(x => x.kod.startsWith(unite + '-') && x.yazma === 'evet').map(x => {
+        const k = x.kod.slice(unite.length + 1), g = x.secenek ? kod.get(`${unite}-${k.replace(/^CMD-/, 'IN-')}`) : (x.geri && kod.get(x.geri));
+        return { ad: ad(x), tur: x.secenek ? 'secenek' : x.tip === 'bool' ? 'bool' : 'yuzde', kod: k, adres: x.adres, secenek: x.secenek, min: x.min != null ? x.min : 0,
+          geri: g && g.kod !== x.kod ? g.kod.slice(unite.length + 1) : null, geriSecenek: g && g.secenek };
+      }).sort((a, b) => (b.tur === 'secenek') - (a.tur === 'secenek'));
+    },
     komutKart(yer, unite, tanim, durum) {
       this.durum = durum || this.durum;
       const D = this.durum || {}, rolOk = !D.bulut || ['operator', 'yonetici'].includes(D.ben && D.ben.rol);
-      if (!D.ayar || !D.ayar.yazma || !rolOk || !tanim.length) { if (this.kart) { this.kart.remove(); this.kart = null; } return; }
-      const imza = tanim.map(t => `${t.kod}:${t.tur}:${(t.secenek || []).map(o => o.v).join(',')}`).join('|'), esc = x => String(x).replace(/[<>&"]/g, '');
+      if (!D.ayar || !tanim.length) { if (this.kart) { this.kart.remove(); this.kart = null; } return; }
+      // Yazma kapalıyken ya da rol yetmezken kart gizlenmez: kilitli görünür, neden kilitli olduğu yazar
+      this.kilit = !D.ayar.yazma ? 'Komutlar kilitli: sahada yazma kapalı. Yazma anahtarı yalnız saha bilgisayarında açılır.' : !rolOk ? 'Komut vermek için operatör yetkisi gerekir; hesabınız yalnız izleyebilir.' : '';
+      const imza = tanim.map(t => `${t.kod}:${t.tur}:${(t.secenek || []).map(o => o.v).join(',')}`).join('|') + '|' + this.kilit, esc = x => String(x).replace(/[<>&"]/g, '');
       if (this.kart && this.kart.dataset.u === unite && this.kart.dataset.imza === imza) return;
       if (this.kart) this.kart.remove();
       const k = this.kart = document.createElement('section'); k.className = 'mk-komut'; k.dataset.u = unite; k.dataset.imza = imza; k.setAttribute('aria-label', 'Komutlar');
-      k.innerHTML = `<h2>KOMUTLAR · ${unite}</h2><p class="alt">Hedefler PLC'ye yazılır; PLC kendi sınırlarını uygular ve uyguladığı değeri geri bildirir.</p><div class="uyar" hidden></div>
-        <div class="izg">${tanim.map((t, i) => `<div class="ek" data-i="${i}"><b>${t.ad}</b>${t.tur === 'bool'
+      k.innerHTML = `<h2>ELLE KUMANDA · ${unite}</h2><p class="alt">Buradan verilen komut saha bilgisayarına gider, o da PLC'ye yazar. Her komut onay ister ve değişiklik kaydına geçer.</p><div class="uyar" hidden></div>
+        <div class="izg">${tanim.map((t, i) => `<div class="ek" data-i="${i}"><b>${esc(t.ad)}${t.adres ? ` <small style="font-weight:400;color:#5b6478;font-family:ui-monospace,Menlo,monospace">${esc(t.adres)}</small>` : ''}</b>${t.tur === 'bool'
           ? `<div class="sat"><button class="ac" data-v="1">Çalıştır</button><button class="dur" data-v="0">Durdur</button></div>`
           : t.tur === 'secenek' ? `<div class="sat">${t.secenek.map(o => `<button class="${/dur|kapat/i.test(o.ad) ? 'dur' : 'ac'}" data-v="${+o.v}">${esc(o.ad)}</button>`).join('')}</div>`
           : `<div class="sat"><input type="range" min="${t.min || 0}" max="100" step="1" value="${t.min || 0}" aria-label="${t.ad}"><input type="number" min="${t.min || 0}" max="100" step="1" value="${t.min || 0}" aria-label="${t.ad} değeri"><button>Yaz</button></div>`}<div class="du"></div></div>`).join('')}</div>`;
@@ -95,9 +108,9 @@
       // Haritada SYS-IN-REMOTE yoksa PLC'de uzaktan kontrol el sıkışması yoktur: komutlar bu sinyale bağlı kilitlenmez
       const uzaktan = !rem || (rem[2] === 'iyi' && rem[0] === 1);
       const bagli = a.baglanti && (a.baglanti.durum === 'bagli' || a.baglanti.durum === 'kismen');
-      uyar.hidden = uzaktan && bagli;
-      uyar.textContent = !bagli ? 'PLC bağlantısı yok: komut gönderilemez.' : 'PLC uzaktan kontrolde değil: komutlar kilitli. Sinyaller sayfasından uzaktan kontrol isteyin.';
-      k.querySelectorAll('button, input').forEach(x => { x.disabled = !(uzaktan && bagli); });
+      uyar.hidden = uzaktan && bagli && !this.kilit;
+      uyar.textContent = this.kilit ? this.kilit : !bagli ? 'PLC bağlantısı yok: komut gönderilemez.' : 'PLC uzaktan kontrolde değil: komutlar kilitli. Sinyaller sayfasından uzaktan kontrol isteyin.';
+      k.querySelectorAll('button, input').forEach(x => { x.disabled = !(uzaktan && bagli) || !!this.kilit; });
       this.tanim.forEach((t, i) => {
         const e = k.querySelector(`.ek[data-i="${i}"]`), du = e.querySelector('.du');
         if (e.dataset.son && Date.now() - e.dataset.son < 6000) return;   // komut mesajı biraz kalsın

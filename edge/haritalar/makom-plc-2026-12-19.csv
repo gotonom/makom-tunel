@@ -2,7 +2,7 @@
 # Adresler dokümandaki 4xxxx yazımıyla durur: 40101 = Holding Register, protokol adresi 100 (FC3). Sahada HMI ile karşılaştırıp teyit edin;
 # değerler bir satır kayık görünürse adresler 1 artırılır (40101 → protokol 101).
 # Sıcaklıklar °C×10 gelir (171 = 17,1): ölçek 0,1.
-# Yazılabilir satırlar yalnız TÜNEL komutlarıdır (19.12.2026): damper hedefi, fan hızı hedefi, fan çalıştır/durdur, manuel mod. Bunker satırları salt okunur.
+# Yazılabilir satırlar MAKOM listesinde YAZ olanlardır (19.12.2026): tünel damper, fan hızı, fan çalıştır/durdur, manuel mod; bunker fan hızı, fan çalıştır/durdur, manuel ve otonom mod.
 # Sahadaki yazma anahtarı kapalıyken bu satırlar da yazılmaz; anahtar yalnız saha bilgisayarında açılır.
 # Komut registerları 0/1 değil kod taşır: fan 2 = çalıştır, 6 = durdur; mod 5 = açık, 6 = kapalı. Bu yüzden -CMD- kodlarıyla ayrı tutuldu;
 # izinli kodlar "secenekler" sütununda. Yazılabilir komut satırında min/max boş kalır (yalnız izinli kodlar yazılır), yüzdelerde min 1, max 100.
@@ -25,9 +25,9 @@ B1-IN-T1;Bunker NTC1;HR;40201;int16;0,1;;°C;;;;;;;;;;BUNKER NTC1;DERECE x10;OKU
 B1-IN-T2;Bunker NTC2;HR;40202;int16;0,1;;°C;;;;;;;;;;BUNKER NTC2;DERECE x10;OKU
 B1-IN-T3;Bunker NTC3;HR;40203;int16;0,1;;°C;;;;;;;;;;BUNKER NTC3;DERECE x10;OKU
 B1-IN-T4;Bunker NTC4;HR;40204;int16;0,1;;°C;;;;;;;;;;BUNKER NTC4;DERECE x10;OKU
-B1-OUT-F1;Bunker fan hızı hedefi (PLC'de YAZ, 1-100);HR;40205;int16;1;;%;;;;;;;;;;BUNKER FAN %;1-100;YAZ
+B1-OUT-F1;Bunker fan hızı hedefi (PLC'de YAZ, 1-100);HR;40205;int16;1;;%;evet;1;100;;;;;;;BUNKER FAN %;1-100;YAZ
 B1-IN-MOD-MANUEL;Bunker manuel mod durumu (5 = açık, 6 = kapalı);HR;40206;uint16;1;;kod;;;;;;;;;5=Açık|6=Kapalı;BUNKER MANUEL MOD;5 ON / 6 OFF;OKU
 B1-IN-MOD-OTONOM;Bunker otonom mod durumu (5 = açık, 6 = kapalı);HR;40207;uint16;1;;kod;;;;;;;;;5=Açık|6=Kapalı;BUNKER OTONOM MOD;5 ON / 6 OFF;OKU
-B1-CMD-MOD-MANUEL;Bunker manuel mod komutu (5 = aç, 6 = kapat, PLC'de YAZ);HR;40208;uint16;1;;kod;;;;;;;;;5=Aç|6=Kapat;BUNKER MANUEL MOD;5 ON / 6 OFF;YAZ
-B1-CMD-MOD-OTONOM;Bunker otonom mod komutu (5 = aç, 6 = kapat, PLC'de YAZ);HR;40209;uint16;1;;kod;;;;;;;;;5=Aç|6=Kapat;BUNKER OTONOM MOD;5 ON / 6 OFF;YAZ
-B1-CMD-FAN;Bunker fan start/stop komutu (2 = çalıştır, 6 = durdur, PLC'de YAZ);HR;40210;uint16;1;;kod;;;;;;;;;2=Çalıştır|6=Durdur;BUNKER FAN START STOP;2 ON / 6 OFF;YAZ
+B1-CMD-MOD-MANUEL;Bunker manuel mod komutu (5 = aç, 6 = kapat, PLC'de YAZ);HR;40208;uint16;1;;kod;evet;;;;;;;;5=Aç|6=Kapat;BUNKER MANUEL MOD;5 ON / 6 OFF;YAZ
+B1-CMD-MOD-OTONOM;Bunker otonom mod komutu (5 = aç, 6 = kapat, PLC'de YAZ);HR;40209;uint16;1;;kod;evet;;;;;;;;5=Aç|6=Kapat;BUNKER OTONOM MOD;5 ON / 6 OFF;YAZ
+B1-CMD-FAN;Bunker fan start/stop komutu (2 = çalıştır, 6 = durdur, PLC'de YAZ);HR;40210;uint16;1;;kod;evet;;;;;;;;2=Çalıştır|6=Durdur;BUNKER FAN START STOP;2 ON / 6 OFF;YAZ
