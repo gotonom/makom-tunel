@@ -1,8 +1,7 @@
 # MAKOM gerçek PLC adres haritası — kaynak: "MAKOM PLC-PC MODBUS MAP.pdf" (MAKOM, 19.12.2026). PLC 192.168.0.2, Modbus TCP.
 # Adresler dokümandaki 4xxxx yazımıyla durur: 40101 = Holding Register, protokol adresi 100 (FC3). Sahada HMI ile karşılaştırıp teyit edin;
 # değerler bir satır kayık görünürse adresler 1 artırılır (40101 → protokol 101).
-# 40104 (listede TUNEL NTC4) kompostu değil tünel giriş havasını (T_INLET) ölçer: otomasyon ekibi 19.12.2026'da teyit etti. Kompost NTC4 yoktur.
-# 40105 (listede TUNEL NTC5) dönüş havası (T_RETURN) olarak bağlandı (19.12.2026, sahadan bildirildi; otomasyon ekibiyle adres teyidi bekliyor).
+# 19.12.2026 21:02 PLC programı güncellendi: giriş havası 40107, dönüş/çıkış havası 40108; 40104–40106 boş (0). Kompost probu NTC1–3.
 # Sıcaklıklar °C×10 gelir (171 = 17,1): ölçek 0,1.
 # Yazılabilir satırlar MAKOM listesinde YAZ olanlardır (19.12.2026): tünel damper, fan hızı, fan çalıştır/durdur, manuel mod; bunker fan hızı, fan çalıştır/durdur, manuel ve otonom mod.
 # Sahadaki yazma anahtarı kapalıyken bu satırlar da yazılmaz; anahtar yalnız saha bilgisayarında açılır.
@@ -13,11 +12,11 @@ kod;aciklama;alan;adres;tip;olcek;ofset;birim;yazma;min;max;geri_bildirim;adim;g
 R2-IN-T1;Tünel NTC1;HR;40101;int16;0,1;;°C;;;;;;;;;;TUNEL NTC1;DERECE x10;OKU
 R2-IN-T2;Tünel NTC2;HR;40102;int16;0,1;;°C;;;;;;;;;;TUNEL NTC2;DERECE x10;OKU
 R2-IN-T3;Tünel NTC3;HR;40103;int16;0,1;;°C;;;;;;;;;;TUNEL NTC3;DERECE x10;OKU
-R2-IN-T5;Tünel giriş havası (T_INLET) · MAKOM listesinde NTC4;HR;40104;int16;0,1;;°C;;;;;;;;;;TUNEL NTC4;DERECE x10;OKU
-R2-IN-T7;Tünel dönüş havası (T_RETURN) · MAKOM listesinde NTC5;HR;40105;int16;0,1;;°C;;;;;;;;;;TUNEL NTC5;DERECE x10;OKU
+R2-IN-TK4;Tünel NTC4 (kompost probu takılı değil);HR;40104;int16;0,1;;°C;;;;;;;;;;TUNEL NTC4;DERECE x10;OKU
+R2-IN-TK5;Tünel NTC5;HR;40105;int16;0,1;;°C;;;;;;;;;;TUNEL NTC5;DERECE x10;OKU
 R2-IN-TK6;Tünel NTC6;HR;40106;int16;0,1;;°C;;;;;;;;;;TUNEL NTC6;DERECE x10;OKU
-R2-IN-TG;Tünel giriş NTC (listede ayrı adres, prob takılı değil);HR;40107;int16;0,1;;°C;;;;;;;;;;TUNEL GİRİŞ NTC;DERECE x10;OKU
-R2-IN-TC;Tünel çıkış NTC (listede ayrı adres, prob takılı değil);HR;40108;int16;0,1;;°C;;;;;;;;;;TUNEL ÇIKIŞ NTC;DERECE x10;OKU
+R2-IN-T5;Tünel giriş havası (T_INLET);HR;40107;int16;0,1;;°C;;;;;;;;;;TUNEL GİRİŞ NTC;DERECE x10;OKU
+R2-IN-T7;Tünel dönüş havası (T_RETURN) · MAKOM listesinde çıkış NTC;HR;40108;int16;0,1;;°C;;;;;;;;;;TUNEL ÇIKIŞ NTC;DERECE x10;OKU
 R2-OUT-D-A;Tünel damper hedefi (PLC'de YAZ, 1-100);HR;40114;int16;1;;%;evet;1;100;;;;;;;TUNEL DAMPER %;1-100;YAZ
 R2-OUT-F1-A;Tünel fan hızı hedefi (PLC'de YAZ, 1-100);HR;40118;int16;1;;%;evet;1;100;;;;;;;TUNEL FAN HIZI %;1-100;YAZ
 R2-CMD-FAN;Tünel fan start/stop komutu (2 = çalıştır, 6 = durdur, PLC'de YAZ);HR;40120;uint16;1;;kod;evet;;;;;;;;2=Çalıştır|6=Durdur;TUNEL FAN START/STOP;2 ON / 6 OFF;YAZ
