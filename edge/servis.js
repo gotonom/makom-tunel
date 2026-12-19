@@ -341,7 +341,8 @@ async function yazKapi(kod, deger, { kim = 'saha', kaynak = 'saha', adimDenetle 
   const [d, r] = denetle(kod, deger, { adimDenetle, servis });
   if (d !== 200) return [d, r];
   const { s, v, plc, simdiki } = r;
-  if (simdiki && simdiki.kalite === 'iyi' && Math.abs(simdiki.deger - v) <= cozunurluk(s) / 2 + 1e-9) return [200, { atlandi: true, mesaj: 'PLC zaten bu değerde' }];
+  // Kod taşıyan komut registerı (2 = çalıştır, 6 = durdur) aynı kodla yeniden yazılır: register son komutu gösterir, cihazın o anki durumunu değil
+  if (!s.secenek && simdiki && simdiki.kalite === 'iyi' && Math.abs(simdiki.deger - v) <= cozunurluk(s) / 2 + 1e-9) return [200, { atlandi: true, mesaj: 'PLC zaten bu değerde' }];
   try { await plc.yaz(s, v); }
   catch (e) {
     // zaman aşımında PLC yazmayı uygulamış olabilir: hata deme, geri okuyarak karar ver

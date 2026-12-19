@@ -267,6 +267,8 @@ function coz(s, kelimeler, opt = {}) {
   const w = kelimeler[0] & 0xffff;
   if (s.tip === 'int16') {
     if (w === 0x8000) return { ham: -32768, deger: null, gecerli: false };
+    // MAKOM PLC'si bağlı olmayan / kopuk prob için 0x8001 (-32767) gönderir; 0x7FFF taşmadır. İkisi de ölçüm değildir.
+    if (w === 0x8001 || w === 0x7fff) return { ham: (w << 16) >> 16, deger: null, gecerli: false };
     const ham = (w << 16) >> 16;
     return { ham, deger: ol(ham), gecerli: true };
   }

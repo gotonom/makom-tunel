@@ -1138,13 +1138,27 @@ function liveApply(a){
   LIVE.hmin = hmin; LIVE.hmax = hmax;
   s.since = {}; s.alarms.forEach(x => s.since[x.k] = 0);
   render(); liveRender();
-  if (window.MakomBar) { MakomBar.komutKart($('manualPanel'), u, TUNEL_KOMUT, LIVE.durum); MakomBar.komutGuncelle(a, u); }
+  if (window.MakomBar) { MakomBar.komutKart($('manualPanel'), u, tunelKomut(u), LIVE.durum); MakomBar.komutGuncelle(a, u); }
 }
 const TUNEL_KOMUT = [
   { ad:'Fan A', tur:'bool', kod:'OUT-S1-A', geri:'IN-S1-A' }, { ad:'Fan A hızı', tur:'yuzde', kod:'OUT-F1-A', geri:'IN-F1-A-APP' },
   { ad:'Fan B', tur:'bool', kod:'OUT-S1-B', geri:'IN-S1-B' }, { ad:'Fan B hızı', tur:'yuzde', kod:'OUT-F1-B', geri:'IN-F1-B-APP' },
   { ad:'Taze hava damperi', tur:'yuzde', kod:'OUT-D-A', geri:'IN-D-A-APP' }, { ad:'Dönüş damperi', tur:'yuzde', kod:'OUT-D-B', geri:'IN-D-B-APP' },
+  // MAKOM'un gerçek PLC haritası (19.12.2026): komut registerları kod taşır, izinli kodlar haritadan okunur
+  { ad:'Manuel mod', tur:'secenek', kod:'CMD-MOD-MANUEL', geri:'IN-MOD-MANUEL' }, { ad:'Fan', tur:'secenek', kod:'CMD-FAN' },
 ];
+// Karttaki komutlar haritadan çıkar: yalnız bu tünelde yazılabilir (yazma = evet) olan satırlar gösterilir;
+// geri bildirim sinyali haritada yoksa gösterilmez, yüzde alt sınırı haritadaki min'dir.
+function tunelKomut(u){
+  const sin = new Map((((LIVE.durum || {}).harita || {}).sinyaller || []).map(x => [x.kod, x]));
+  return TUNEL_KOMUT.map(t => {
+    const x = sin.get(`${u}-${t.kod}`); if (!x || x.yazma !== 'evet') return null;
+    if (t.tur === 'secenek' && !(x.secenek && x.secenek.length)) return null;
+    if (t.tur !== 'secenek' && x.secenek) return null;
+    const g = t.geri && sin.get(`${u}-${t.geri}`);
+    return { ...t, geri: g ? t.geri : null, geriSecenek: g && g.secenek, secenek: x.secenek, min: t.tur === 'yuzde' && x.min != null ? x.min : 0 };
+  }).filter(Boolean).sort((a, b) => (b.tur === 'secenek') - (a.tur === 'secenek'));
+}
 // render() simülasyon formülleriyle çizer; canlıda ölçülen değerler üzerine yazılır
 const v_min = () => LIVE.hmin, v_max = () => LIVE.hmax;
 function liveRender(){

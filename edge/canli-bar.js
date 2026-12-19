@@ -44,19 +44,22 @@
       const eski = document.querySelector('nav.sitenav'); if (eski) eski.hidden = true;
       if (durum && durum.alarmlar) this.alarmlar(durum.alarmlar.aktif || []);
     },
-    // Canlı komut kartı (tünel ve oda panelleri). tanim: [{ ad, tur: 'bool'|'yuzde', kod, geri }], yerinden sonra eklenir.
+    // Canlı komut kartı (tünel ve oda panelleri). tanim: [{ ad, tur: 'bool'|'yuzde'|'secenek', kod, geri, min, secenek }], yerinden sonra eklenir.
+    // 'secenek': register kod taşır (2 = çalıştır, 6 = durdur); düğmeler haritadaki izinli kodlardan gelir.
     // Yazma sahada kapalıysa veya rol yetmiyorsa kart çıkmaz. Her komut servisin yazma kapısından geçer (aralık, izin listesi).
     komutKart(yer, unite, tanim, durum) {
       this.durum = durum || this.durum;
       const D = this.durum || {}, rolOk = !D.bulut || ['operator', 'yonetici'].includes(D.ben && D.ben.rol);
-      if (!D.ayar || !D.ayar.yazma || !rolOk) { if (this.kart) { this.kart.remove(); this.kart = null; } return; }
-      if (this.kart && this.kart.dataset.u === unite) return;
+      if (!D.ayar || !D.ayar.yazma || !rolOk || !tanim.length) { if (this.kart) { this.kart.remove(); this.kart = null; } return; }
+      const imza = tanim.map(t => `${t.kod}:${t.tur}:${(t.secenek || []).map(o => o.v).join(',')}`).join('|'), esc = x => String(x).replace(/[<>&"]/g, '');
+      if (this.kart && this.kart.dataset.u === unite && this.kart.dataset.imza === imza) return;
       if (this.kart) this.kart.remove();
-      const k = this.kart = document.createElement('section'); k.className = 'mk-komut'; k.dataset.u = unite; k.setAttribute('aria-label', 'Komutlar');
+      const k = this.kart = document.createElement('section'); k.className = 'mk-komut'; k.dataset.u = unite; k.dataset.imza = imza; k.setAttribute('aria-label', 'Komutlar');
       k.innerHTML = `<h2>KOMUTLAR · ${unite}</h2><p class="alt">Hedefler PLC'ye yazılır; PLC kendi sınırlarını uygular ve uyguladığı değeri geri bildirir.</p><div class="uyar" hidden></div>
         <div class="izg">${tanim.map((t, i) => `<div class="ek" data-i="${i}"><b>${t.ad}</b>${t.tur === 'bool'
           ? `<div class="sat"><button class="ac" data-v="1">Çalıştır</button><button class="dur" data-v="0">Durdur</button></div>`
-          : `<div class="sat"><input type="range" min="0" max="100" step="1" value="0" aria-label="${t.ad}"><input type="number" min="0" max="100" step="1" value="0" aria-label="${t.ad} değeri"><button>Yaz</button></div>`}<div class="du"></div></div>`).join('')}</div>`;
+          : t.tur === 'secenek' ? `<div class="sat">${t.secenek.map(o => `<button class="${/dur|kapat/i.test(o.ad) ? 'dur' : 'ac'}" data-v="${+o.v}">${esc(o.ad)}</button>`).join('')}</div>`
+          : `<div class="sat"><input type="range" min="${t.min || 0}" max="100" step="1" value="${t.min || 0}" aria-label="${t.ad}"><input type="number" min="${t.min || 0}" max="100" step="1" value="${t.min || 0}" aria-label="${t.ad} değeri"><button>Yaz</button></div>`}<div class="du"></div></div>`).join('')}</div>`;
       yer.after(k);
       tanim.forEach((t, i) => {
         const e = k.querySelector(`.ek[data-i="${i}"]`), du = e.querySelector('.du');
@@ -66,17 +69,18 @@
           try {
             const r = await fetch('/api/yaz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kod: `${unite}-${t.kod}`, deger }) });
             const j = await r.json().catch(() => ({}));
-            du.className = 'du ' + (r.ok ? 'ok' : 'bad'); du.textContent = r.ok ? (j.atlandi ? 'PLC zaten bu değerde' : `${deger} yazıldı · geri bildirim bekleniyor`) : (j.hata || `HTTP ${r.status}`);
+            du.className = 'du ' + (r.ok ? 'ok' : 'bad'); du.textContent = r.ok ? (j.atlandi ? 'PLC zaten bu değerde' : t.tur === 'secenek' ? `komut gönderildi (${deger})` : `${deger} yazıldı · geri bildirim bekleniyor`) : (j.hata || `HTTP ${r.status}`);
           } catch (x) { du.className = 'du bad'; du.textContent = x.message; }
           e.dataset.son = Date.now();
         };
         if (t.tur === 'bool') e.querySelectorAll('button').forEach(b => b.onclick = () => gonder(+b.dataset.v, `${unite} · ${t.ad}: ${b.dataset.v === '1' ? 'çalıştırılsın' : 'durdurulsun'} mı?`));
+        else if (t.tur === 'secenek') e.querySelectorAll('button').forEach(b => b.onclick = () => gonder(+b.dataset.v, `${unite} · ${t.ad}: "${b.textContent}" komutu gönderilsin mi?`));
         else {
-          const r = e.querySelector('input[type=range]'), n = e.querySelector('input[type=number]');
+          const r = e.querySelector('input[type=range]'), n = e.querySelector('input[type=number]'), enAz = t.min || 0;
           r.oninput = () => { n.value = r.value; e.dataset.dokundu = '1'; }; n.oninput = () => { r.value = n.value; e.dataset.dokundu = '1'; };
           e.querySelector('button').onclick = async () => {
             const deger = Number(String(n.value).replace(',', '.'));
-            if (n.value === '' || !Number.isFinite(deger) || deger < 0 || deger > 100) { du.className = 'du bad'; du.textContent = '0–100 arasında bir değer girin'; return; }
+            if (n.value === '' || !Number.isFinite(deger) || deger < enAz || deger > 100) { du.className = 'du bad'; du.textContent = `${enAz}–100 arasında bir değer girin`; return; }
             await gonder(deger, `${unite} · ${t.ad}: %${deger} yazılsın mı?`);
             delete e.dataset.dokundu;   // yazıldıktan sonra kaydırıcı yine PLC'deki hedefi izler
           };
@@ -88,7 +92,8 @@
       const k = this.kart; if (!k || !a || k.dataset.u !== unite) return;
       const v = kod => { const x = a.d[`${unite}-${kod}`]; return x && x[2] === 'iyi' ? x[0] : null; };
       const rem = a.d['SYS-IN-REMOTE'], uyar = k.querySelector('.uyar');
-      const uzaktan = rem && rem[2] === 'iyi' && rem[0] === 1;
+      // Haritada SYS-IN-REMOTE yoksa PLC'de uzaktan kontrol el sıkışması yoktur: komutlar bu sinyale bağlı kilitlenmez
+      const uzaktan = !rem || (rem[2] === 'iyi' && rem[0] === 1);
       const bagli = a.baglanti && (a.baglanti.durum === 'bagli' || a.baglanti.durum === 'kismen');
       uyar.hidden = uzaktan && bagli;
       uyar.textContent = !bagli ? 'PLC bağlantısı yok: komut gönderilemez.' : 'PLC uzaktan kontrolde değil: komutlar kilitli. Sinyaller sayfasından uzaktan kontrol isteyin.';
@@ -96,7 +101,13 @@
       this.tanim.forEach((t, i) => {
         const e = k.querySelector(`.ek[data-i="${i}"]`), du = e.querySelector('.du');
         if (e.dataset.son && Date.now() - e.dataset.son < 6000) return;   // komut mesajı biraz kalsın
-        if (t.tur === 'bool') { const c = v(t.geri), h = v(t.kod); du.className = 'du'; du.textContent = `durum: ${c == null ? '—' : c ? 'çalışıyor' : 'duruyor'} · istek ${h == null ? '—' : h ? 'çalış' : 'dur'}`; }
+        if (t.tur === 'secenek') {
+          const adi = (x, l) => { if (x == null) return '—'; const o = (l || []).find(o => o.v === x); return o ? o.ad : x === 0 ? 'yok (0)' : `${x} · tanımsız`; };
+          const h = v(t.kod), y = (a.yazmalar || {})[`${unite}-${t.kod}`];
+          du.className = 'du' + (y && y.durum === 'hata' ? ' bad' : '');
+          du.textContent = `${t.geri ? `durum: ${adi(v(t.geri), t.geriSecenek)} · ` : ''}son komut: ${adi(h, t.secenek)}${y && y.durum === 'hata' && Date.now() - y.zaman < 120000 ? ' · yazılamadı' : ''}`;
+        }
+        else if (t.tur === 'bool') { const c = v(t.geri), h = v(t.kod); du.className = 'du'; du.textContent = `durum: ${c == null ? '—' : c ? 'çalışıyor' : 'duruyor'} · istek ${h == null ? '—' : h ? 'çalış' : 'dur'}`; }
         else {
           const h = v(t.kod), g = t.geri ? v(t.geri) : null, y = (a.yazmalar || {})[`${unite}-${t.kod}`];
           if (!e.dataset.dokundu && h != null) { e.querySelector('input[type=range]').value = h; e.querySelector('input[type=number]').value = Math.round(h); }
