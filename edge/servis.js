@@ -152,12 +152,20 @@ function bloklariDagit() {
 }
 
 /* ---------- PLC bağlantıları ---------- */
+// Bağlantıyı kesin kapatır. close() yalnız FIN yollar: PLC karşılık vermezse soket yarı açık kalır ve PLC'nin
+// sınırlı bağlantı yuvalarından birini tutmayı sürdürür. Açık sokette RST, henüz bağlanmamış sokette doğrudan yok etme.
+function kes(c) {
+  if (!c) return;
+  const s = c._port && c._port._client;
+  try { if (s && !s.destroyed) { if (s.connecting || typeof s.resetAndDestroy !== 'function') s.destroy(); else s.resetAndDestroy(); } } catch (e) { /* */ }
+  try { c.destroy(() => {}); } catch (e) { /* */ }
+}
 function zamanli(p, ms, mesaj) { let z; return Promise.race([p, new Promise((_, red) => { z = setTimeout(() => red(new Error(mesaj)), ms); })]).finally(() => clearTimeout(z)); }
 
 class Plc {
   constructor(t) {
     Object.assign(this, { ad: t.ad, host: t.host, port: +t.port, birim_no: +t.birim_no, sira: H.sira(t), azami: +t.azami_register || 120, bitSirasi: t.bit_sirasi === 'siemens' ? 'siemens' : 'lsb' });
-    this.sonBasarili = 0;
+    this.sonBasarili = 0; this.kisa = 0; this.sonraki = 0;   // art arda kısa süren bağlantıda yeniden deneme seyrelir
     this.client = null; this.zincir = Promise.resolve(); this.bloklar = []; this.calisiyor = true; this.zamanAsimi = 0;
     this.baglanti = { durum: 'bekliyor', hata: '', sonTur: null, turMs: null, tur: 0, bagliSince: null };
   }
@@ -165,12 +173,12 @@ class Plc {
   async baglan() {
     const b = this.baglanti;
     try {
-      if (this.client) { const c = this.client; this.client = null; try { c.close(() => {}); } catch (e) { /* */ } }
+      if (this.client) { const c = this.client; this.client = null; kes(c); }
       const c = new ModbusRTU();
       try { await zamanli(c.connectTCP(this.host, { port: this.port }), 4000, 'bağlantı zaman aşımı (IP veya ağ yanlış olabilir)'); }
-      catch (e) { try { c.close(() => {}); } catch (e2) { /* */ } throw e; }
+      catch (e) { kes(c); throw e; }
       c.setID(this.birim_no); c.setTimeout(ayar.zaman_asimi_ms || 800);
-      if (!this.calisiyor) { c.close(() => {}); return; }
+      if (!this.calisiyor) { kes(c); return; }
       this.client = c; b.durum = 'bagli'; b.hata = ''; b.bagliSince = Date.now(); this.zamanAsimi = 0;
       olay('bilgi', `PLC "${this.ad}" bağlandı: ${this.host}:${this.port}, birim ${this.birim_no}`);
       // Bağlantı (servis açılışı dahil) kurulunca PLC kendi kayıtlı parametreleriyle gelmiş olabilir (elektrik kesintisinde
@@ -193,7 +201,10 @@ class Plc {
   async tur() {
     const t0 = Date.now(), b = this.baglanti;
     if (!this.client || !this.client.isOpen || b.durum !== 'bagli') {
+      if (this.client) { const c = this.client; this.client = null; kes(c); }   // kopan bağlantı beklemeden bırakılır
+      if (t0 < this.sonraki) { isaretle(this.bloklar.flatMap(x => x.sinyaller), 'baglanti-yok', b.hata, t0, this); return this.bitir(t0); }
       await this.islem(() => this.baglan());
+      this.kisa = Math.min(this.kisa + 1, 4); this.sonraki = Date.now() + Math.min(10000, 500 * 2 ** this.kisa);   // 1, 2, 4, 8 s
       if (b.durum !== 'bagli') { isaretle(this.bloklar.flatMap(x => x.sinyaller), 'baglanti-yok', b.hata, t0, this); return this.bitir(t0); }
     }
     for (const blok of this.bloklar) {
@@ -205,6 +216,7 @@ class Plc {
           if (p.yok) { olay('bilgi', `${this.ad}: ${H.ALAN_ADI[p.alan]} ${adresYaz(p)} artık okunuyor`); p.yok = 0; }
           if (!this.calisiyor) break;
           dagit(p, r.data, Date.now(), this); this.zamanAsimi = 0; this.sonBasarili = Date.now();
+          if (this.kisa && b.bagliSince && this.sonBasarili - b.bagliSince > 30000) this.kisa = 0;
         } catch (e) {
           if (e.modbusCode && e.modbusCode !== 2 && e.modbusCode !== 3) {
             // meşgul (06), cihaz hatası (04), ağ geçidi (0A/0B): geçici sayılır, blok bölünmez
@@ -245,7 +257,7 @@ class Plc {
       await new Promise(r => setTimeout(r, Math.max(50, (ayar.okuma_araligi_ms || 1000) - (Date.now() - t0))));
     }
   }
-  durdur() { this.calisiyor = false; const c = this.client; this.client = null; if (c) try { c.close(() => {}); } catch (e) { /* */ } }
+  durdur() { this.calisiyor = false; const c = this.client; this.client = null; kes(c); }
   async yaz(s, deger) {
     if (s.bit != null || s.alan === 'ir' || s.alan === 'di') throw new Error(`${s.kod}: ${H.ALAN_ADI[s.alan]}${s.bit != null ? ' içindeki bit' : ''} yazılamaz`);
     const kel = H.kelimeler(s, deger, { sira: this.sira });
@@ -468,7 +480,7 @@ async function plcDene(t, tabani, varsayilan) {
     if (!s || prot == null) return testSonuc(t, t0, null);
     try { await testOku(c, s, prot); return testSonuc(t, t0, s); } catch (e) { return testSonuc(t, t0, s, e); }
   } catch (e) { return { ad: t.ad, ok: false, ms: Date.now() - t0, mesaj: hataTr(e) }; }
-  finally { try { c.close(() => {}); } catch (e) { /* */ } }
+  finally { kes(c); }
 }
 async function baglantiAyarla(b, kim) {
   const liste = (Array.isArray(b.plcler) ? b.plcler : []).map(p => ({ ad: String(p.ad || '').trim(), host: String(p.host || '').trim(), port: +p.port, birim_no: +p.birim_no,
