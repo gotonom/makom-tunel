@@ -983,7 +983,7 @@ function haritaOzet() {
   return { surum: harita.surum, dosya: path.basename(HARITA), yuklendi: harita.yuklendi, hatalar: harita.hatalar, uyarilar: harita.uyarilar, plcUyari: harita.plcUyari || '',
     istek: plcler.reduce((n, p) => n + p.bloklar.length, 0),
     sinyaller: harita.sinyaller.map(s => ({ kod: s.kod, aciklama: s.aciklama, alan: s.alan, adres: s.adres, protokol: s.protokol, tip: s.tip, olcek: s.olcek, ofset: s.ofset, birim: s.birim,
-      yazma: s.yazma, min: s.min, max: s.max, adim: s.adim, secenek: s.secenek || undefined, geri: s.geri, grup: s.grup, plc: plcAdi(s), kart: s.kart })) };
+      yazma: s.yazma, min: s.min, max: s.max, adim: s.adim, secenek: s.secenek || undefined, geri: s.geri, grup: s.grup, plc: plcAdi(s), kart: s.kart, mtanim: s.mtanim || undefined, mkayit: s.mkayit || undefined, merisim: s.merisim || undefined })) };
 }
 function kuralOzet() { return { surum: kurallar.surum, dosya: path.basename(KURALLAR), yuklendi: kurallar.yuklendi, hatalar: kurallar.hatalar, kurallar: kurallar.kurallar.map(({ re, terimler, ...k }) => k) }; }
 function tamDurum() {
@@ -995,7 +995,7 @@ function tamDurum() {
 
 /* ---------- HTTP: paneller, sayfalar, API ---------- */
 const TIPLER = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.json': 'application/json', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
-const SAYFALAR = { '/tesis': 'tesis.html', '/uretim': 'uretim.html', '/uretim.js': 'uretim.js', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html', '/ortak.js': 'ortak.js', '/ortak.css': 'ortak.css', '/canli-bar.js': 'canli-bar.js' };
+const SAYFALAR = { '/tesis': 'tesis.html', '/uretim': 'uretim.html', '/uretim.js': 'uretim.js', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html', '/unite': 'unite.html', '/ortak.js': 'ortak.js', '/ortak.css': 'ortak.css', '/canli-bar.js': 'canli-bar.js' };
 function dosyaGonder(res, dosya) {
   fs.readFile(dosya, (e, buf) => {
     if (e) { res.writeHead(404); return res.end('Bulunamadı'); }

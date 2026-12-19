@@ -250,6 +250,7 @@ function hatCiz() {
 // ünite kartına tıklayınca o ünitenin operatör paneli açılır
 function panelAdresi(u) {
   const c = M.sinif(u), n = +u.replace(/\D/g, '');
+  if (!M.kodlar || ![...M.kodlar.keys()].some(k => k.startsWith(u + '-PAR-'))) return `/unite#${u}`;   // PLC bu ünite için parametre vermiyorsa şema sayfası simülasyonla dolar
   return c === 'B' ? `/bunker.html#b${n}` : c === 'R' ? `/tunel.html#t${n}` : c === 'O' ? `/oda.html#oda${String(n).padStart(2, '0')}` : `/ayarlar#${u}`;
 }
 const ONC_SIRA = ['kritik', 'yuksek', 'orta', 'dusuk'];
@@ -277,7 +278,7 @@ function tesisCiz() {
       return `<div class="uk" data-u="${esc(u)}"><div class="bas"><a class="uk-ad" href="${panelAdresi(u)}">${esc(u)}</a><span><span class="fanl"></span> <span class="rz gizli"></span></span></div>
         <div class="buyuk"><span class="ana">—</span><small>°C</small></div><div class="maks"></div><div class="alt"></div>
         ${n ? `<div class="prob" aria-hidden="true">${'<i></i>'.repeat(n)}</div>` : ''}
-        <div class="git"><a href="/ayarlar#${esc(u)}">Ayarlar</a><button type="button" data-raf="${esc(u)}">Raf</button></div>
+        <div class="git"><a href="/unite#${esc(u)}">Canlı</a><a href="/ayarlar#${esc(u)}">Ayarlar</a><button type="button" data-raf="${esc(u)}">Raf</button></div>
         <div class="prog"></div><div class="cubuk gizli"><i></i></div></div>`; }).join('')}</div></div>`;
   }
   $('tesis').innerHTML = h;

@@ -7,27 +7,27 @@
 # Komut registerları 0/1 değil kod taşır: fan 2 = çalıştır, 6 = durdur; mod 5 = açık, 6 = kapalı. Bu yüzden -CMD- kodlarıyla ayrı tutuldu;
 # izinli kodlar "secenekler" sütununda. Yazılabilir komut satırında min/max boş kalır (yalnız izinli kodlar yazılır), yüzdelerde min 1, max 100.
 # Ünite ataması varsayımdır: TUNEL → R1, BUNKER → B1. Giriş NTC → T5 ve çıkış NTC → T7 kodları panel yerleşimine göre seçildi (hava mı kompost mu MAKOM'a sorulacak). Tünel NTC5 ve NTC6 panellerdeki 4 problu düzene sığmadığı için TK5 / TK6 kodunda.
-kod;aciklama;alan;adres;tip;olcek;ofset;birim;yazma;min;max;geri_bildirim;adim;grup;plc;kart_kanal;secenekler
-R1-IN-T1;Tünel NTC1;HR;40101;int16;0,1;;°C;;;;;;;;;
-R1-IN-T2;Tünel NTC2;HR;40102;int16;0,1;;°C;;;;;;;;;
-R1-IN-T3;Tünel NTC3;HR;40103;int16;0,1;;°C;;;;;;;;;
-R1-IN-T4;Tünel NTC4;HR;40104;int16;0,1;;°C;;;;;;;;;
-R1-IN-TK5;Tünel NTC5;HR;40105;int16;0,1;;°C;;;;;;;;;
-R1-IN-TK6;Tünel NTC6;HR;40106;int16;0,1;;°C;;;;;;;;;
-R1-IN-T5;Tünel giriş NTC;HR;40107;int16;0,1;;°C;;;;;;;;;
-R1-IN-T7;Tünel çıkış NTC;HR;40108;int16;0,1;;°C;;;;;;;;;
-R1-OUT-D-A;Tünel damper hedefi (PLC'de YAZ, 1-100);HR;40114;int16;1;;%;evet;1;100;;;;;;
-R1-OUT-F1-A;Tünel fan hızı hedefi (PLC'de YAZ, 1-100);HR;40118;int16;1;;%;evet;1;100;;;;;;
-R1-CMD-FAN;Tünel fan start/stop komutu (2 = çalıştır, 6 = durdur, PLC'de YAZ);HR;40120;uint16;1;;kod;evet;;;;;;;;2=Çalıştır|6=Durdur
-R1-IN-MOD-MANUEL;Tünel manuel mod durumu (5 = açık, 6 = kapalı);HR;40150;uint16;1;;kod;;;;;;;;;5=Açık|6=Kapalı
-R1-CMD-MOD-MANUEL;Tünel manuel mod komutu (5 = aç, 6 = kapat, PLC'de YAZ);HR;40152;uint16;1;;kod;evet;;;;;;;;5=Aç|6=Kapat
-B1-IN-T1;Bunker NTC1;HR;40201;int16;0,1;;°C;;;;;;;;;
-B1-IN-T2;Bunker NTC2;HR;40202;int16;0,1;;°C;;;;;;;;;
-B1-IN-T3;Bunker NTC3;HR;40203;int16;0,1;;°C;;;;;;;;;
-B1-IN-T4;Bunker NTC4;HR;40204;int16;0,1;;°C;;;;;;;;;
-B1-OUT-F1;Bunker fan hızı hedefi (PLC'de YAZ, 1-100);HR;40205;int16;1;;%;;;;;;;;;
-B1-IN-MOD-MANUEL;Bunker manuel mod durumu (5 = açık, 6 = kapalı);HR;40206;uint16;1;;kod;;;;;;;;;5=Açık|6=Kapalı
-B1-IN-MOD-OTONOM;Bunker otonom mod durumu (5 = açık, 6 = kapalı);HR;40207;uint16;1;;kod;;;;;;;;;5=Açık|6=Kapalı
-B1-CMD-MOD-MANUEL;Bunker manuel mod komutu (5 = aç, 6 = kapat, PLC'de YAZ);HR;40208;uint16;1;;kod;;;;;;;;;5=Aç|6=Kapat
-B1-CMD-MOD-OTONOM;Bunker otonom mod komutu (5 = aç, 6 = kapat, PLC'de YAZ);HR;40209;uint16;1;;kod;;;;;;;;;5=Aç|6=Kapat
-B1-CMD-FAN;Bunker fan start/stop komutu (2 = çalıştır, 6 = durdur, PLC'de YAZ);HR;40210;uint16;1;;kod;;;;;;;;;2=Çalıştır|6=Durdur
+kod;aciklama;alan;adres;tip;olcek;ofset;birim;yazma;min;max;geri_bildirim;adim;grup;plc;kart_kanal;secenekler;plc_tanim;plc_kayit;plc_erisim
+R1-IN-T1;Tünel NTC1;HR;40101;int16;0,1;;°C;;;;;;;;;;TUNEL NTC1;DERECE x10;OKU
+R1-IN-T2;Tünel NTC2;HR;40102;int16;0,1;;°C;;;;;;;;;;TUNEL NTC2;DERECE x10;OKU
+R1-IN-T3;Tünel NTC3;HR;40103;int16;0,1;;°C;;;;;;;;;;TUNEL NTC3;DERECE x10;OKU
+R1-IN-T4;Tünel NTC4;HR;40104;int16;0,1;;°C;;;;;;;;;;TUNEL NTC4;DERECE x10;OKU
+R1-IN-TK5;Tünel NTC5;HR;40105;int16;0,1;;°C;;;;;;;;;;TUNEL NTC5;DERECE x10;OKU
+R1-IN-TK6;Tünel NTC6;HR;40106;int16;0,1;;°C;;;;;;;;;;TUNEL NTC6;DERECE x10;OKU
+R1-IN-T5;Tünel giriş NTC;HR;40107;int16;0,1;;°C;;;;;;;;;;TUNEL GİRİŞ NTC;DERECE x10;OKU
+R1-IN-T7;Tünel çıkış NTC;HR;40108;int16;0,1;;°C;;;;;;;;;;TUNEL ÇIKIŞ NTC;DERECE x10;OKU
+R1-OUT-D-A;Tünel damper hedefi (PLC'de YAZ, 1-100);HR;40114;int16;1;;%;evet;1;100;;;;;;;TUNEL DAMPER %;1-100;YAZ
+R1-OUT-F1-A;Tünel fan hızı hedefi (PLC'de YAZ, 1-100);HR;40118;int16;1;;%;evet;1;100;;;;;;;TUNEL FAN HIZI %;1-100;YAZ
+R1-CMD-FAN;Tünel fan start/stop komutu (2 = çalıştır, 6 = durdur, PLC'de YAZ);HR;40120;uint16;1;;kod;evet;;;;;;;;2=Çalıştır|6=Durdur;TUNEL FAN START/STOP;2 ON / 6 OFF;YAZ
+R1-IN-MOD-MANUEL;Tünel manuel mod durumu (5 = açık, 6 = kapalı);HR;40150;uint16;1;;kod;;;;;;;;;5=Açık|6=Kapalı;TUNEL MANUEL MOD;5 ON / 6 OFF;OKU
+R1-CMD-MOD-MANUEL;Tünel manuel mod komutu (5 = aç, 6 = kapat, PLC'de YAZ);HR;40152;uint16;1;;kod;evet;;;;;;;;5=Aç|6=Kapat;TUNEL MANUEL MOD;5 ON / 6 OFF;YAZ
+B1-IN-T1;Bunker NTC1;HR;40201;int16;0,1;;°C;;;;;;;;;;BUNKER NTC1;DERECE x10;OKU
+B1-IN-T2;Bunker NTC2;HR;40202;int16;0,1;;°C;;;;;;;;;;BUNKER NTC2;DERECE x10;OKU
+B1-IN-T3;Bunker NTC3;HR;40203;int16;0,1;;°C;;;;;;;;;;BUNKER NTC3;DERECE x10;OKU
+B1-IN-T4;Bunker NTC4;HR;40204;int16;0,1;;°C;;;;;;;;;;BUNKER NTC4;DERECE x10;OKU
+B1-OUT-F1;Bunker fan hızı hedefi (PLC'de YAZ, 1-100);HR;40205;int16;1;;%;;;;;;;;;;BUNKER FAN %;1-100;YAZ
+B1-IN-MOD-MANUEL;Bunker manuel mod durumu (5 = açık, 6 = kapalı);HR;40206;uint16;1;;kod;;;;;;;;;5=Açık|6=Kapalı;BUNKER MANUEL MOD;5 ON / 6 OFF;OKU
+B1-IN-MOD-OTONOM;Bunker otonom mod durumu (5 = açık, 6 = kapalı);HR;40207;uint16;1;;kod;;;;;;;;;5=Açık|6=Kapalı;BUNKER OTONOM MOD;5 ON / 6 OFF;OKU
+B1-CMD-MOD-MANUEL;Bunker manuel mod komutu (5 = aç, 6 = kapat, PLC'de YAZ);HR;40208;uint16;1;;kod;;;;;;;;;5=Aç|6=Kapat;BUNKER MANUEL MOD;5 ON / 6 OFF;YAZ
+B1-CMD-MOD-OTONOM;Bunker otonom mod komutu (5 = aç, 6 = kapat, PLC'de YAZ);HR;40209;uint16;1;;kod;;;;;;;;;5=Aç|6=Kapat;BUNKER OTONOM MOD;5 ON / 6 OFF;YAZ
+B1-CMD-FAN;Bunker fan start/stop komutu (2 = çalıştır, 6 = durdur, PLC'de YAZ);HR;40210;uint16;1;;kod;;;;;;;;;2=Çalıştır|6=Durdur;BUNKER FAN START STOP;2 ON / 6 OFF;YAZ

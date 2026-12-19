@@ -1164,6 +1164,9 @@ async function gecmisYukle(i){
   } catch (e) { r.gecmisYuklendi = false; }
 }
 function startLive(j){
+  // PLC haritasında bu sayfanın kullandığı parametreler yoksa şema simülasyon değerleriyle dolar: yanıltmasın diye
+  // yalnız PLC'nin verdiğini gösteren canlı ünite sayfasına geçilir.
+  if (!((j.harita && j.harita.sinyaller) || []).some(s => /^O\d+-PAR-/.test(s.kod))) { location.replace('/unite#' + ('O' + ((/^#oda(\d+)$/.exec(location.hash) || [])[1] || 1))); return; }
   // üstte canlı sayfalar menüsü
   const mb = document.createElement('script'); mb.src = '/canli-bar.js'; mb.onload = () => window.MakomBar && MakomBar.kur(j); document.head.appendChild(mb);
   LIVE = { son: null, bag: false, alarmlar: (j.alarmlar && j.alarmlar.aktif) || [], programlar: j.programlar || {}, bulut: j.bulut === true, durum: j };

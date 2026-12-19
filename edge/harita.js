@@ -15,7 +15,7 @@ const TIP_ES = { bool: 'bool', bit: 'bool', boolean: 'bool', int16: 'int16', int
   uint16: 'uint16', uint: 'uint16', word: 'uint16', ushort: 'uint16', int32: 'int32', dint: 'int32', long: 'int32',
   uint32: 'uint32', udint: 'uint32', dword: 'uint32', ulong: 'uint32', float32: 'float32', float: 'float32', real: 'float32' };
 const TIPLER = ['bool', 'int16', 'uint16', 'int32', 'uint32', 'float32'];
-const BASLIK = ['kod', 'aciklama', 'alan', 'adres', 'tip', 'olcek', 'ofset', 'birim', 'yazma', 'min', 'max', 'geri_bildirim', 'adim', 'grup', 'plc', 'kart_kanal', 'secenekler'];
+const BASLIK = ['kod', 'aciklama', 'alan', 'adres', 'tip', 'olcek', 'ofset', 'birim', 'yazma', 'min', 'max', 'geri_bildirim', 'adim', 'grup', 'plc', 'kart_kanal', 'secenekler', 'plc_tanim', 'plc_kayit', 'plc_erisim'];
 // Başlık eş anlamlıları (küçük harf, boşluk/alt çizgi/tire atılmış hâliyle karşılaştırılır)
 const ES_AD = {
   kod: ['kod', 'tag', 'tagname', 'etiket', 'name', 'isim', 'ad', 'sinyal', 'signal', 'degisken', 'değişken'],
@@ -35,6 +35,8 @@ const ES_AD = {
   kart_kanal: ['kartkanal', 'kart', 'kanal', 'io', 'iokanal', 'card'],
   adim: ['adim', 'adım', 'maxadim', 'maxstep', 'step'],
   secenekler: ['secenekler', 'seçenekler', 'secenek', 'seçenek', 'izinlidegerler', 'izinlideğerler', 'enum', 'values'],
+  // PLC ekibinin kendi listesindeki yazım (yalnız gösterim; okuma ve yazmayı etkilemez)
+  plc_tanim: ['plctanim', 'plctanım', 'makomtanim'], plc_kayit: ['plckayit', 'plckayıt', 'makomregister'], plc_erisim: ['plcerisim', 'plcerişim', 'makomokuyaz'],
 };
 const ES = new Map();
 for (const [k, l] of Object.entries(ES_AD)) for (const a of l) ES.set(a, k);
@@ -185,6 +187,7 @@ function okuMetin(metin, { tabani = 0 } = {}) {
     if (yazma === 'evet' && tip !== 'bool' && !secenek && (min == null || max == null)) { hatalar.push(`Satır ${n} (${kod}): yazılabilir sinyalde min ve max zorunlu (PLC'ye aralık dışı değer gitmesin)`); return; }
     sinyaller.push({ kod, aciklama: r.aciklama || '', alan, adres: bit != null ? `${adres}.${bit}` : adres, protokol, bit, tip, olcek, ofset,
       birim: r.birim || '', yazma, min, max, adim, secenek, secenekler: secenek ? secenek.map(o => `${o.v}=${o.ad}`).join('|') : '', geri: r.geri_bildirim || '', grup: r.grup || '', plc: r.plc || '', kart: r.kart_kanal || '',
+      mtanim: r.plc_tanim || '', mkayit: r.plc_kayit || '', merisim: r.plc_erisim || '',
       uzunluk: ['uint32', 'int32', 'float32'].includes(tip) ? 2 : 1, satir: n });
   });
   // aynı kod veya çakışan adres (register içindeki bitler o register'ın tamamıyla çakışabilir; ikisi de okunur)

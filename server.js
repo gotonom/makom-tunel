@@ -25,7 +25,7 @@ const pages = {};
 for (const f of fs.readdirSync(DOCS)) if (f.endsWith('.html')) pages['/' + f] = fs.readFileSync(path.join(DOCS, f));
 pages['/'] = pages['/index.html'];
 // canlı sayfalar: yalnız giriş yapmış kullanıcıya
-const CANLI_SAYFA = { '/tesis': 'tesis.html', '/uretim': 'uretim.html', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html' };
+const CANLI_SAYFA = { '/tesis': 'tesis.html', '/uretim': 'uretim.html', '/sinyaller': 'sinyaller.html', '/ayarlar': 'ayarlar.html', '/baglanti': 'baglanti.html', '/alarmlar': 'alarmlar.html', '/unite': 'unite.html' };
 const liveP = {};
 for (const [u, f] of Object.entries(CANLI_SAYFA)) liveP[u] = fs.readFileSync(path.join(EDGE, f));
 const assets = { '/uretim.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'uretim.js'))], '/canli-bar.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'canli-bar.js'))], '/ortak.js': ['text/javascript; charset=utf-8', fs.readFileSync(path.join(EDGE, 'ortak.js'))], '/ortak.css': ['text/css; charset=utf-8', fs.readFileSync(path.join(EDGE, 'ortak.css'))] };

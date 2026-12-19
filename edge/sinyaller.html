@@ -51,6 +51,7 @@ td.deg{min-width:150px}
 .kal{font-size:11.5px;padding:2px 8px;border-radius:10px;white-space:nowrap}
 .k-iyi{background:var(--ok-bg);color:var(--ok)}.k-gecersiz,.k-adres-yok,.k-plc-yok{background:var(--bad-bg);color:var(--crit)}.k-okunamadi,.k-baglanti-yok{background:var(--warn-bg);color:var(--warn)}.k-yok{background:var(--mut-bg);color:var(--mut)}
 td.zm{color:var(--mut);font-size:12px;white-space:nowrap}
+td.k .mk{display:block;color:var(--mut);font-size:11.5px;margin-top:2px;white-space:normal}
 td.k .mad{display:none;color:var(--mut);font-size:11.5px;font-family:ui-monospace,Menlo,monospace}
 tr.s.sapan td.k .kod{color:var(--crit);font-weight:700}
 .cekmece:not(.acik){visibility:hidden}
@@ -141,7 +142,7 @@ function kur() {
     }
     const t = tur(s), ar = aralik(s);
     const tr = document.createElement('tr'); tr.className = 's'; tr.dataset.k = s.kod; tr.dataset.u = u; tr.tabIndex = 0;
-    tr.innerHTML = `<td class="k"><span class="kod">${esc(s.kod)}</span><span class="ac">${esc(s.aciklama)}${s.kart ? ` · ${esc(s.kart)}` : ''}</span><span class="mad">${esc(ALAN[s.alan])} ${esc(s.adres)}</span></td>
+    tr.innerHTML = `<td class="k"><span class="kod">${esc(s.kod)}</span><span class="ac">${esc(s.aciklama)}${s.kart ? ` · ${esc(s.kart)}` : ''}</span>${s.mtanim ? `<span class="mk" title="MAKOM'un Modbus listesindeki satır">MAKOM listesi: ${esc(s.adres)} · ${esc(s.mtanim)}${s.mkayit ? ` · ${esc(s.mkayit)}` : ''}${s.merisim ? ` · ${esc(s.merisim)}` : ''}</span>` : ''}<span class="mad">${esc(ALAN[s.alan])} ${esc(s.adres)}</span></td>
       <td class="gz"><span class="tur t-${t}">${TUR_AD[t]}</span></td><td class="gz num kod">${esc(ALAN[s.alan])} ${esc(s.adres)}</td><td class="gz num h kod">—</td>
       <td class="deg"><div class="dg">${s.tip === 'bool' ? '<span class="led"></span>' : ar ? '<span class="cb"><i style="width:0"></i></span>' : ''}<b>—</b></div></td>
       <td><span class="kal k-yok">${KAL.yok}</span></td><td class="gz zm">—</td>`;

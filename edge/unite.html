@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MAKOM · Canlı ünite</title>
+<link rel="stylesheet" href="/ortak.css">
+<style>
+/* Canlı ünite sayfası: yalnız PLC'nin gerçekten verdiği sinyaller. Simülasyon, tahmin, örnek veri yoktur. */
+.usec{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.usec a{display:flex;flex-direction:column;gap:2px;min-width:150px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);text-decoration:none;color:var(--ink)}
+.usec a b{font-size:16px;color:var(--vurgu)}.usec a small{color:var(--mut);font-size:12px}
+.usec a.secili{border-color:var(--btn);box-shadow:inset 0 0 0 1px var(--btn);background:var(--secili)}
+.usec a .nokta{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
+.usec a .nokta.al{background:#e06a00}.usec a .nokta.kr{background:var(--crit)}
+.bas{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.bas h2{font-size:22px;margin:0;color:var(--ink)}.bas h2 small{font-size:13px;color:var(--mut);font-weight:400;margin-left:8px}
+.bas .cipler{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.cip{display:flex;flex-direction:column;padding:6px 12px;border-radius:10px;background:var(--yumusak);min-width:120px}
+.cip small{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}.cip b{font-size:14px}
+.cip.ok b{color:var(--ok)}.cip.warn b{color:var(--warn)}.cip.bad b{color:var(--crit)}
+.gercek{font-size:12.5px;color:var(--mut);margin:8px 0 0}
+.problar{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.prob{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--yumusak2);position:relative;min-height:104px}
+.prob .ad{font-size:12.5px;color:var(--mut);display:block}
+.prob .dg{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.2;display:block;margin-top:4px}
+.prob .dg small{font-size:14px;font-weight:500;color:var(--mut);margin-left:3px}
+.prob .adr{font:11.5px ui-monospace,Menlo,monospace;color:var(--mut);display:block;margin-top:6px}
+.prob.yok{background:repeating-linear-gradient(135deg,var(--yumusak2),var(--yumusak2) 8px,var(--yumusak) 8px,var(--yumusak) 16px)}
+.prob.yok .dg{font-size:15px;color:var(--mut);font-weight:600;margin-top:10px}
+.prob.alarm{border-color:var(--crit);box-shadow:inset 0 0 0 1px var(--crit)}.prob.alarm .dg{color:var(--crit)}
+.ozet{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--mut)}.ozet b{color:var(--ink);font-variant-numeric:tabular-nums}
+.komutlar{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.komut{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--yumusak2)}
+.komut b.ad{display:block;font-size:14px}.komut .adr{font:11.5px ui-monospace,Menlo,monospace;color:var(--mut);display:block;margin:2px 0 10px}
+.komut .sat{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.komut input[type=range]{flex:1;min-width:100px;accent-color:var(--btn);padding:0}
+.komut input[type=number]{width:72px;text-align:right}
+.komut .du{font-size:12.5px;color:var(--mut);margin-top:8px;min-height:1.3em}.komut .du.ok{color:var(--ok)}.komut .du.bad{color:var(--crit)}
+.kilit{display:flex;gap:10px;align-items:flex-start;background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+.durumlar{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.durum{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.durum .ad{font-size:12.5px;color:var(--mut);display:block}.durum b{font-size:16px;display:block;margin-top:2px}
+.durum .adr{font:11.5px ui-monospace,Menlo,monospace;color:var(--mut)}
+.eksik{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.eksik li{border:1px dashed var(--girdi-cizgi);border-radius:10px;padding:9px 12px;font-size:13px}
+.eksik li small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.tasma{overflow-x:auto}
+table.t td.adr{font:600 13px ui-monospace,Menlo,monospace;white-space:nowrap}
+table.t td .yz{font-weight:700}.e-yaz{background:#e0a100;color:#1c1c1c}.e-oku{background:var(--ok-bg);color:var(--ok)}
+.al{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}.al:last-child{border-bottom:0}
+.al small{display:block;color:var(--mut);font-size:12.5px}
+@media (max-width:700px){.bas .cipler{margin-left:0;width:100%}.cip{flex:1;min-width:0}.prob .dg{font-size:22px}}
+</style>
+</head>
+<body>
+<header class="ust"></header>
+<main class="sayfa">
+  <div class="usec" id="usec" role="tablist" aria-label="Üniteler"></div>
+  <div id="govde"></div>
+</main>
+<script src="/ortak.js"></script>
+<script>
+'use strict';
+const $ = M.$, esc = M.esc;
+const SINIF = { B: 'Bunker', R: 'Tünel', O: 'Oda', S: 'Soğuk depo' };
+// PLC'nin o ünite sınıfı için vermesi beklenen, ama haritada yoksa "PLC'den gelmiyor" diye gösterilen bilgiler
+const BEKLENEN = {
+  B: [['fan çalışıyor mu', 'Sürücü ya da kontaktörden geri bildirim; fanın gerçekten döndüğü buradan anlaşılır', /-IN-S1/],
+      ['gerçek fan hızı', 'Sürücünün uyguladığı hız (%) ya da frekans', /-IN-F1/], ['fan sürücü arızası', 'Arıza biti olmadan fan arızası alarmı verilemez', /-IN-(AL|FLT)/],
+      ['oksijen (O₂)', 'Fan çevrimi kararı için', /-IN-O1/], ['PLC canlılık sayacı', 'Bilgisayar koparsa PLC bunu anlasın diye', /SYS-(IN|OUT)-HB/]],
+  R: [['fan çalışıyor mu', 'Sürücü ya da kontaktörden geri bildirim; pastörizasyonda fanın durduğu buradan anlaşılır', /-IN-S1/],
+      ['gerçek fan hızı', 'Sürücünün uyguladığı hız (%) ya da frekans', /-IN-F1/], ['damper konumu', 'Damperin gerçekten açıldığı konum geri bildirimi', /-IN-D-/],
+      ['fan sürücü arızası', 'Arıza biti olmadan fan arızası alarmı verilemez', /-IN-(AL|FLT)/], ['etap ve sıcaklık hedefleri', 'Reçete programı bunlar olmadan çalışamaz', /-PAR-/],
+      ['PLC canlılık sayacı', 'Bilgisayar koparsa PLC bunu anlasın diye', /SYS-(IN|OUT)-HB/]],
+};
+let secili = decodeURIComponent(location.hash.slice(1)) || '', kurulu = '', dokunulan = new Set(), mesajlar = new Map();
+
+const uniteler = () => [...new Set(M.durum.harita.sinyaller.map(s => M.unite(s.kod)).filter(u => u !== 'SYS'))].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
+const sinyaller = u => M.durum.harita.sinyaller.filter(s => M.unite(s.kod) === u).sort((a, b) => Number(String(a.adres).split('.')[0]) - Number(String(b.adres).split('.')[0]));
+const anlik = kod => (M.durum.d || {})[kod];
+const iyi = kod => { const v = anlik(kod); return v && v[2] === 'iyi' ? v[0] : null; };
+const alarmlar = u => ((M.durum.alarmlar || {}).aktif || []).filter(a => a.unite === u && !a.raf && a.durum === 'aktif');
+const kodAdi = (s, v) => { if (v == null) return '—'; if (s.secenek) { const o = s.secenek.find(x => x.v === v); return o ? o.ad : v === 0 ? 'PLC henüz değer yazmadı (0)' : `${v} · tanımsız kod`; } return M.fmt(v, s); };
+const adr = s => `${esc(s.adres)}${s.mtanim ? ' · ' + esc(s.mtanim) : ''}`;
+const tur = s => /-IN-T/.test(s.kod) && /°C/.test(s.birim) ? 'prob' : s.yazma === 'evet' ? 'komut' : 'durum';
+const unAdi = u => `${SINIF[M.sinif(u)] || 'Ünite'} ${u.replace(/^\D+/, '')}`;
+
+function secimCiz() {
+  const l = uniteler();
+  if (!l.includes(secili)) secili = l[0] || '';
+  $('usec').innerHTML = l.map(u => {
+    const a = alarmlar(u), kr = a.some(x => x.oncelik === 'kritik'), n = sinyaller(u).length;
+    return `<a href="#${esc(u)}" role="tab" aria-selected="${u === secili}" class="${u === secili ? 'secili' : ''}"><b><span class="nokta ${kr ? 'kr' : a.length ? 'al' : ''}"></span>${esc(u)}</b><small>${esc(unAdi(u))} · ${n} sinyal${a.length ? ` · ${a.length} alarm` : ''}</small></a>`;
+  }).join('') || '<p class="yok">Haritada ünite yok. Bağlantı ve harita sayfasından adres haritasını yükleyin.</p>';
+}
+
+function kur() {
+  secimCiz();
+  const u = secili; if (!u) { $('govde').innerHTML = ''; return; }
+  const sl = sinyaller(u), prob = sl.filter(s => tur(s) === 'prob'), komut = sl.filter(s => tur(s) === 'komut'), durum = sl.filter(s => tur(s) === 'durum');
+  const yazma = M.yazma(), rol = M.rol('operator');
+  const eksik = (BEKLENEN[M.sinif(u)] || []).filter(([, , re]) => !M.durum.harita.sinyaller.some(s => (M.unite(s.kod) === u || M.unite(s.kod) === 'SYS') && re.test(s.kod)));
+  document.title = `MAKOM · ${u} canlı`;
+  $('govde').innerHTML = `
+  <div class="kart"><div class="bas"><h2>${esc(unAdi(u))}<small>${esc(u)} · canlı · PLC'den saniyede bir</small></h2><div class="cipler" id="cipler"></div></div>
+    <p class="gercek">Bu sayfada yalnız PLC'nin gönderdiği değerler vardır. PLC'nin vermediği bilgi gösterilmez; en altta ayrıca listelenir.</p></div>
+  ${prob.length ? `<div class="kart"><h2>Sıcaklık probları <small>${prob.length} prob · takılı olmayan prob "prob yok" görünür</small></h2><div class="problar" id="problar">${prob.map(s => `<div class="prob" data-k="${esc(s.kod)}"><span class="ad">${esc(s.aciklama || s.kod)}</span><span class="dg">—</span><span class="adr">${adr(s)}</span></div>`).join('')}</div><div class="ozet" id="ozet"></div></div>` : ''}
+  ${komut.length ? `<div class="kart"><h2>Komutlar <small>PLC'ye yazılır · her komut onay ister ve değişiklik kaydına geçer</small></h2>
+    ${!yazma ? `<div class="kilit"><span aria-hidden="true">🔒</span><span><b>Komutlar kilitli: sahada yazma kapalı.</b> Yazma anahtarı yalnız saha bilgisayarında açılır; açılınca bu düğmeler kullanılır hâle gelir.</span></div>` : !rol ? `<div class="kilit"><span aria-hidden="true">🔒</span><span><b>Komut vermek için operatör yetkisi gerekir.</b> Hesabınız yalnız izleyebilir.</span></div>` : ''}
+    <div class="komutlar">${komut.map((s, i) => `<div class="komut" data-k="${esc(s.kod)}"><b class="ad">${esc(s.aciklama || s.kod)}</b><span class="adr">${adr(s)}</span>${s.secenek
+      ? `<div class="sat">${s.secenek.map(o => `<button class="btn ${/dur|kapat/i.test(o.ad) ? 'tehlike' : ''}" data-v="${+o.v}">${esc(o.ad)}</button>`).join('')}</div>`
+      : `<div class="sat"><input type="range" min="${s.min ?? 0}" max="${s.max ?? 100}" step="1" aria-label="${esc(s.aciklama)}"><input type="number" min="${s.min ?? 0}" max="${s.max ?? 100}" step="1" aria-label="${esc(s.aciklama)} değeri"><span>${esc(s.birim)}</span><button class="btn">Yaz</button></div>`}<div class="du" role="status"></div></div>`).join('')}</div></div>` : ''}
+  ${durum.length ? `<div class="kart"><h2>Durum ve hedefler <small>PLC'deki son durum</small></h2><div class="durumlar">${durum.map(s => `<div class="durum" data-k="${esc(s.kod)}"><span class="ad">${esc(s.aciklama || s.kod)}</span><b>—</b><span class="adr">${adr(s)}</span></div>`).join('')}</div></div>` : ''}
+  <div class="kart"><h2>Alarmlar <small id="alOzet"></small></h2><div id="alList"></div></div>
+  <div class="kart"><h2>PLC adres listesi <small>MAKOM'un gönderdiği liste ile aynı sıra ve adlar · PLC ekibiyle konuşurken buradan bakın</small></h2>
+    <div class="tasma"><table class="t"><thead><tr><th>Modbus adres</th><th>Tanım (MAKOM listesi)</th><th>Register</th><th>Oku / Yaz</th><th>Bizim kod</th><th class="num">Ham değer</th><th class="num">Gösterilen</th><th>Panelden yazılır mı</th></tr></thead>
+    <tbody>${sl.map(s => `<tr data-k="${esc(s.kod)}"><td class="adr">${esc(s.adres)}</td><td>${esc(s.mtanim || s.aciklama)}</td><td>${esc(s.mkayit || '')}</td><td>${s.merisim ? `<span class="etiket ${/yaz/i.test(s.merisim) ? 'e-yaz' : 'e-oku'}">${esc(s.merisim)}</span>` : ''}</td><td class="kod"><a href="/sinyaller#${encodeURIComponent(s.kod)}">${esc(s.kod)}</a></td><td class="num ham">—</td><td class="num gos">—</td><td>${s.yazma === 'evet' ? '<span class="etiket e-navy">evet</span>' : /yaz/i.test(s.merisim || '') ? '<span class="etiket e-mut">hayır · haritada kapalı</span>' : '<span class="etiket e-mut">salt okunur</span>'}</td></tr>`).join('')}</tbody></table></div></div>
+  ${eksik.length ? `<div class="kart"><h2>PLC'den gelmeyen bilgiler <small>haritada karşılığı yok · PLC ekibinden istenecek</small></h2><ul class="eksik">${eksik.map(([ad, neden]) => `<li><b>${esc(ad)}</b><small>${esc(neden)}</small></li>`).join('')}</ul></div>` : ''}`;
+  kurulu = u; dokunulan = new Set();
+  // komut düğmeleri
+  for (const s of komut) {
+    const e = document.querySelector(`.komut[data-k="${CSS.escape(s.kod)}"]`), kilitli = !yazma || !rol;
+    e.querySelectorAll('button, input').forEach(x => { x.disabled = kilitli; });
+    const gonder = async (v, yazi) => {
+      const simdi = iyi(s.kod);
+      if (!await M.kutu({ baslik: `${u} · ${s.aciklama || s.kod}`, govde: `<p>PLC'ye yazılacak: <b>${esc(yazi)}</b></p><p class="ipucu">Adres ${esc(s.adres)} · şu an PLC'de ${esc(kodAdi(s, simdi))}</p>`, dugmeler: [{ etiket: 'Vazgeç', deger: null, sinif: 'ghost' }, { etiket: 'Gönder', deger: true }] })) return;
+      mesajlar.set(s.kod, { t: Date.now(), m: 'gönderiliyor…', c: '' }); ciz();
+      const r = await M.komut('yaz', { kod: s.kod, deger: v }, { sessiz: true });
+      mesajlar.set(s.kod, { t: Date.now(), m: r.ok ? (r.j.atlandi ? 'PLC zaten bu değerde' : `gönderildi: ${yazi}`) : (r.j.hata || `Hata ${r.kod}`), c: r.ok ? 'ok' : 'bad' });
+      dokunulan.delete(s.kod); ciz();
+    };
+    if (s.secenek) e.querySelectorAll('button').forEach(b => b.onclick = () => gonder(+b.dataset.v, `${b.textContent} (${b.dataset.v})`));
+    else {
+      const r = e.querySelector('input[type=range]'), n = e.querySelector('input[type=number]');
+      r.oninput = () => { n.value = r.value; dokunulan.add(s.kod); }; n.oninput = () => { r.value = n.value; dokunulan.add(s.kod); };
+      e.querySelector('button').onclick = () => {
+        const v = M.sayi(n.value);
+        if (v == null || v < (s.min ?? -Infinity) || v > (s.max ?? Infinity)) { mesajlar.set(s.kod, { t: Date.now(), m: `${s.min}–${s.max} arasında bir değer girin`, c: 'bad' }); ciz(); return; }
+        gonder(v, `${v} ${s.birim}`);
+      };
+    }
+  }
+  ciz();
+}
+
+function ciz() {
+  const u = secili; if (!u || kurulu !== u) return;
+  const sl = sinyaller(u), al = alarmlar(u), alKod = new Set(al.map(a => a.kod));
+  // üst çipler
+  const b = M.durum.baglanti || {}, bagli = b.durum === 'bagli' || b.durum === 'kismen';
+  const modlar = sl.filter(s => /-IN-MOD-/.test(s.kod)).map(s => [s, iyi(s.kod)]).filter(([s, v]) => v != null && s.secenek && /açık|ac|on/i.test((s.secenek.find(o => o.v === v) || {}).ad || ''));
+  const modAd = modlar.length ? modlar.map(([s]) => /MANUEL/.test(s.kod) ? 'Manuel' : /OTONOM/.test(s.kod) ? 'Otonom' : s.kod.split('-MOD-')[1]).join(' + ') : 'bilinmiyor';
+  $('cipler').innerHTML = `<div class="cip ${bagli ? 'ok' : 'bad'}"><small>PLC</small><b>${bagli ? 'bağlı' : esc(b.hata || b.durum || 'yok')}</b></div>
+    <div class="cip ${modlar.length ? '' : 'warn'}"><small>Çalışma modu</small><b>${esc(modAd)}</b></div>
+    <div class="cip ${M.yazma() ? 'warn' : ''}"><small>Yazma</small><b>${M.yazma() ? 'açık' : 'kapalı'}</b></div>
+    <div class="cip ${al.length ? (al.some(a => a.oncelik === 'kritik') ? 'bad' : 'warn') : 'ok'}"><small>Etkin alarm</small><b>${al.length || 'yok'}</b></div>`;
+  // problar
+  const ok = [];
+  document.querySelectorAll('.prob').forEach(e => {
+    const s = M.sinyal(e.dataset.k), v = anlik(s.kod), d = e.querySelector('.dg');
+    if (v && v[2] === 'iyi') { ok.push(v[0]); e.className = 'prob' + (alKod.has(s.kod) ? ' alarm' : ''); d.innerHTML = `${M.fmt(v[0], s, true)}<small>${esc(s.birim)}</small>`; }
+    else { e.className = 'prob yok'; d.textContent = !v ? 'veri yok' : v[2] === 'gecersiz' ? 'prob yok / kopuk' : v[2] === 'adres-yok' ? 'adres PLC\'de yok' : 'okunamıyor'; }
+  });
+  const oz = $('ozet');
+  if (oz) oz.innerHTML = ok.length ? `<span>Okunan prob <b>${ok.length}</b> / ${document.querySelectorAll('.prob').length}</span><span>Ortalama <b>${(ok.reduce((a, c) => a + c, 0) / ok.length).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} °C</b></span><span>En düşük <b>${Math.min(...ok).toLocaleString('tr-TR')} °C</b></span><span>En yüksek <b>${Math.max(...ok).toLocaleString('tr-TR')} °C</b></span>` : '<span>Hiçbir prob okunmuyor.</span>';
+  // komutlar
+  document.querySelectorAll('.komut').forEach(e => {
+    const s = M.sinyal(e.dataset.k), v = iyi(s.kod), du = e.querySelector('.du'), m = mesajlar.get(s.kod), y = (M.durum.yazmalar || {})[s.kod];
+    if (!s.secenek && !dokunulan.has(s.kod) && v != null) { e.querySelector('input[type=range]').value = v; e.querySelector('input[type=number]').value = v; }
+    const dogr = y && Date.now() - y.zaman < 120000 ? ({ uygulandi: ' · PLC uyguladı', farkli: ' · PLC farklı değerde', bekliyor: ' · doğrulanıyor', hata: ' · yazılamadı' }[y.durum] || '') : '';
+    if (m && Date.now() - m.t < 8000) { du.className = 'du ' + m.c; du.textContent = m.m; }
+    else { du.className = 'du' + (y && y.durum === 'uygulandi' && dogr ? ' ok' : y && (y.durum === 'hata' || y.durum === 'farkli') && dogr ? ' bad' : ''); du.textContent = `PLC'de şu an: ${kodAdi(s, v)}${dogr}`; }
+  });
+  document.querySelectorAll('.durum').forEach(e => { const s = M.sinyal(e.dataset.k), v = anlik(s.kod); e.querySelector('b').textContent = v && v[2] === 'iyi' ? kodAdi(s, v[0]) : 'okunamıyor'; });
+  // adres listesi
+  document.querySelectorAll('tr[data-k]').forEach(tr => {
+    const s = M.sinyal(tr.dataset.k), v = anlik(s.kod);
+    tr.querySelector('.ham').textContent = v && v[1] != null ? v[1] : '—';
+    tr.querySelector('.gos').textContent = v && v[2] === 'iyi' ? kodAdi(s, v[0]) : v && v[2] === 'gecersiz' ? 'prob yok' : '—';
+  });
+  // alarmlar
+  $('alOzet').textContent = al.length ? `${al.length} etkin` : 'etkin alarm yok';
+  $('alList').innerHTML = al.length ? al.map(a => `<div class="al"><span class="etiket o-${M.ONCELIK(a.oncelik)}">${esc(a.oncelik)}</span><span>${esc(a.mesaj)}<small>${esc(a.yapilacak || '')} · ${M.saat(a.geldi)}${a.onay ? '' : ' · onaysız'}</small></span></div>`).join('') + '<p class="ipucu"><a href="/alarmlar">Alarmlar sayfasında onayla ya da rafa kaldır</a></p>' : '<p class="yok">Bu ünitede etkin alarm yok.</p>';
+}
+
+addEventListener('hashchange', () => { const u = decodeURIComponent(location.hash.slice(1)); if (u && u !== secili) { secili = u; kur(); } });
+M.basla({ kur, degerler: () => { ciz(); }, alarmlar: () => { secimCiz(); ciz(); } });
+</script>
+</body>
+</html>
