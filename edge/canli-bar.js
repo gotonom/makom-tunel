@@ -58,10 +58,26 @@
           geri: g && g.kod !== x.kod ? g.kod.slice(unite.length + 1) : null, geriSecenek: g && g.secenek };
       }).sort((a, b) => (b.tur === 'secenek') - (a.tur === 'secenek'));
     },
+    // Yönetim sayfasında simülasyon araçları (arıza senaryoları, hız, başa sar) gizlenmez: kilitli görünür, nedeni yazar.
+    simKilit(simAdres) {
+      const sl = document.getElementById('scList'), cs = document.getElementById('clearSc'), dm = document.querySelector('.card.demo');
+      if (sl) { sl.hidden = false; sl.querySelectorAll('button').forEach(b => { b.disabled = true; b.style.opacity = '.55'; b.style.cursor = 'not-allowed'; b.title = 'Arıza senaryoları yalnız simülasyonda denenir'; }); }
+      if (cs) { cs.hidden = false; cs.disabled = true; cs.style.opacity = '.55'; }
+      if (dm) { dm.hidden = false; dm.querySelectorAll('button').forEach(b => { b.disabled = true; b.style.opacity = '.55'; b.style.cursor = 'not-allowed'; });
+        const s = dm.querySelector('span'); if (s) s.innerHTML = `<b>Canlı PLC verisi</b> · gerçek zamanlı. Hızlandırma, başa sarma ve arıza senaryoları yalnız <a href="${simAdres}" style="color:inherit;font-weight:700">simülasyonda ↗</a>`;
+        const sel = dm.querySelector('select'); if (sel) sel.disabled = true; }
+    },
     komutKart(yer, unite, tanim, durum) {
       this.durum = durum || this.durum;
       const D = this.durum || {}, rolOk = !D.bulut || ['operator', 'yonetici'].includes(D.ben && D.ben.rol);
-      if (!D.ayar || !tanim.length) { if (this.kart) { this.kart.remove(); this.kart = null; } return; }
+      if (!D.ayar) { if (this.kart) { this.kart.remove(); this.kart = null; } return; }
+      if (!tanim.length) {   // bölüm gizlenmez: bu ünite için PLC listesinde komut adresi yoksa bunu söyler
+        if (this.kart && this.kart.dataset.u === unite && this.kart.dataset.imza === 'bos') return;
+        if (this.kart) this.kart.remove();
+        const b = this.kart = document.createElement('section'); b.className = 'mk-komut'; b.dataset.u = unite; b.dataset.imza = 'bos'; b.setAttribute('aria-label', 'Komutlar');
+        b.innerHTML = `<h2>ELLE KUMANDA · ${unite}</h2><p class="alt" style="margin:0">PLC adres listesinde ${unite} için komut adresi yok; fan, damper ve mod buradan verilemez. Adresler eklenince kumandalar bu kartta açılır.</p>`;
+        yer.after(b); return;
+      }
       // Yazma kapalıyken ya da rol yetmezken kart gizlenmez: kilitli görünür, neden kilitli olduğu yazar
       this.kilit = !D.ayar.yazma ? 'Komutlar kilitli: sahada yazma kapalı. Yazma anahtarı yalnız saha bilgisayarında açılır.' : !rolOk ? 'Komut vermek için operatör yetkisi gerekir; hesabınız yalnız izleyebilir.' : '';
       const imza = tanim.map(t => `${t.kod}:${t.tur}:${(t.secenek || []).map(o => o.v).join(',')}`).join('|') + '|' + this.kilit, esc = x => String(x).replace(/[<>&"]/g, '');
@@ -102,7 +118,7 @@
       this.tanim = tanim;
     },
     komutGuncelle(a, unite) {
-      const k = this.kart; if (!k || !a || k.dataset.u !== unite) return;
+      const k = this.kart; if (!k || !a || k.dataset.u !== unite || k.dataset.imza === 'bos') return;
       const v = kod => { const x = a.d[`${unite}-${kod}`]; return x && x[2] === 'iyi' ? x[0] : null; };
       const rem = a.d['SYS-IN-REMOTE'], uyar = k.querySelector('.uyar');
       // Haritada SYS-IN-REMOTE yoksa PLC'de uzaktan kontrol el sıkışması yoktur: komutlar bu sinyale bağlı kilitlenmez

@@ -984,6 +984,7 @@ function liveApply(a){
     b.since = {};
   });
   render(); liveRender();
+  if (window.MakomBar && MakomBar.simKilit && !LIVE.simK) { LIVE.simK = true; MakomBar.simKilit('/bunker.html'); }
   if (window.MakomBar && MakomBar.komutKart) { const u = `B${sel+1}`; MakomBar.komutKart(document.querySelector('section.mimic'), u, MakomBar.haritaKomut(LIVE.durum, u), LIVE.durum); MakomBar.komutGuncelle(a, u); }
 }
 const escH = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
@@ -995,7 +996,7 @@ function liveRender(){
   setT('alarmCount', String(nA)); setT('alN', String(L.filter(a => a.sev !== 'info' && !a.dondu).length));
   // ayarlar PLC'deki parametrelerdir: burada yalnız gösterilir, değiştirmek Ayarlar sayfasında
   ['s-run','s-stop','s-sp','s-up','s-lo','s-mode'].forEach(id => { const el = $(id); if (el) { el.disabled = true; const ip = el.closest('.ipv'); if (ip) ip.classList.add('locked'); } });
-  $('lockBtn').hidden = true;
+  { const lb = $('lockBtn'), yon = !LIVE.bulut || LIVE.rol === 'yonetici'; lb.hidden = false; lb.disabled = true; lb.textContent = yon ? '🔓 Yönetici girişi: açık' : '🔒 Yönetici kilidi: kapalı'; lb.title = 'Yetki hesabınızın rolünden gelir'; }
   setT('s-run-note', 'PLC parametresi · değiştirmek: Ayarlar sayfası'); setT('s-mode-note', 'PLC parametresi (PAR-MOD)');
   setT('setFor', `B${b.i+1} · PLC parametreleri`);
   setT('elT', p ? hhmm(b.t - b.stageStart) : '—'); setT('elTotal', p ? `Program başlangıcından beri ${dur(b.t)}` : 'Reçete programı yok');
@@ -1026,7 +1027,7 @@ function sadeRender(){
   document.querySelectorAll('#stages .stg').forEach((e, i) => { e.classList.remove('active', 'done'); setT('rs-' + i, ''); });
   setT('actName', 'PLC ETAP BİLDİRMİYOR'); setT('actSpan', 'Etap bilgisi PLC listesinde yok'); setT('elGoal', 'Etap ve süre PLC’den gelmiyor');
   document.querySelectorAll('.stage-row small, .stage-row .hint').forEach(x => { if (/simülasyonu başlatmak/.test(x.textContent)) x.textContent = 'etap bilgisi PLC’den gelmiyor'; });
-  const ah = document.querySelector('#alarmPanel h2.sec'); if (ah && ah.firstChild) ah.firstChild.textContent = 'ALARMLAR ';
+  const ah = document.querySelector('#alarmPanel h2.sec'); if (ah && ah.firstChild) ah.firstChild.textContent = 'ALARMLAR VE SENARYOLAR ';
 }
 async function yazKomut(kod, deger){
   const r = await fetch('/api/yaz', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ kod, deger }) });
@@ -1058,9 +1059,7 @@ function startLive(j){
   LIVE.kodlar = new Set(kodL); LIVE.sade = !kodL.some(k => /^B\d+-PAR-/.test(k)); LIVE.uniteler = B.map(b => b.i).filter(i => kodL.some(k => k.startsWith(`B${i+1}-`)));
   B.forEach(b => { b.stageStart = b.t; b.cycles = []; b.hist = []; b.rates = Array(NPROBE).fill(0); b.o2min = 99; b.onElapsed = 0; b.mode = 'auto'; b.manualOn = false; });
   const dt = $('demoTag'); dt.textContent = LIVE.bulut ? 'CANLI · BULUT' : 'CANLI · PLC'; dt.style.background = 'var(--ok)'; dt.style.color = '#fff';
-  document.querySelector('.card.demo').hidden = true;
-  ['scList','clearSc'].forEach(id => $(id).hidden = true);
-  const hint = $('clearSc').previousElementSibling; if (hint) hint.textContent = 'Canlı modda arıza senaryosu verilmez; alarmlar PLC değerlerinden çıkar.';
+  const hint = $('clearSc').previousElementSibling; if (hint) hint.textContent = 'Alarmlar PLC değerlerinden çıkar. Aşağıdaki arıza senaryoları yalnız simülasyonda denenir; gerçek tesiste arıza üretilmez.';
   const es = new EventSource('/api/akis');
   es.addEventListener('degerler', e => liveApply(JSON.parse(e.data)));
   es.addEventListener('alarmlar', e => { LIVE.alarmlar = JSON.parse(e.data).aktif || []; if (window.MakomBar) MakomBar.alarmlar(LIVE.alarmlar); if (LIVE.son) liveApply(LIVE.son); });

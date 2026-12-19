@@ -1162,6 +1162,7 @@ function liveApply(a){
   LIVE.hmin = hmin; LIVE.hmax = hmax;
   s.since = {}; s.alarms.forEach(x => s.since[x.k] = 0);
   render(); liveRender();
+  if (window.MakomBar && !LIVE.simK) { LIVE.simK = true; MakomBar.simKilit('/tunel.html'); }
   if (window.MakomBar) { MakomBar.komutKart($('manualPanel'), u, MakomBar.haritaKomut(LIVE.durum, u), LIVE.durum); MakomBar.komutGuncelle(a, u); }
 }
 const TUNEL_KOMUT = [
@@ -1235,9 +1236,9 @@ function startLive(j){
   if (!/^#t[1-4]$/.test(location.hash)) { const m = [...LIVE.kodlar].map(k => /^R([1-4])-/.exec(k)).find(Boolean); if (m) LIVE.n = +m[1]; }
   Object.keys(SC).forEach(k => SC[k] = false); MAN.fan.on = MAN.damper.on = false;
   const dt = $('demoTag'); dt.textContent = LIVE.bulut ? 'CANLI · BULUT' : 'CANLI · PLC'; dt.style.background = '#1b7f4b'; dt.style.color = '#fff';
-  document.querySelector('.card.demo').hidden = true; $('manualPanel').hidden = true; $('scList').hidden = true; $('clearSc').hidden = true;
-  const h = document.querySelector('#alarmPanel h2'); if (h) h.textContent = 'ALARMLAR';
-  const hint = document.querySelector('#alarmPanel .hint'); if (hint) hint.innerHTML = 'PLC değerlerinden servisin alarm kurallarıyla çıkar. Onay ve rafa kaldırma <a href="/admin/alarmlar">Alarmlar</a> sayfasında; parametre ve program <a href="/admin/ayarlar">Ayarlar</a> sayfasında.';
+  $('manualPanel').hidden = true;   // yerini aynı işi PLC'ye yazarak yapan ELLE KUMANDA kartı alır
+  const h = document.querySelector('#alarmPanel h2'); if (h) h.textContent = 'ALARMLAR VE SENARYOLAR';
+  const hint = document.querySelector('#alarmPanel .hint'); if (hint) hint.innerHTML = 'Arıza senaryoları yalnız simülasyonda denenir; gerçek tesiste arıza üretilmez. Alarmlar PLC değerlerinden servisin alarm kurallarıyla çıkar. Onay ve rafa kaldırma <a href="/admin/alarmlar">Alarmlar</a> sayfasında; parametre ve program <a href="/admin/ayarlar">Ayarlar</a> sayfasında.';
   document.querySelectorAll('.hint, .sub, span, small').forEach(x => { if (x.children.length === 0 && /simülasyonu başlatmak/.test(x.textContent)) x.textContent = '· etap PLC\'deki PAR-ETAP değerinden; program Ayarlar sayfasından'; });
   liveApply(j);
   const es = new EventSource('/api/akis');
