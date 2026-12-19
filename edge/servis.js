@@ -75,6 +75,8 @@ function olay(tur, mesaj) {
   yayinla('olay', o);
   bulutOlaylar.push(o); if (bulutOlaylar.length > 200) bulutOlaylar.shift();
 }
+// PLC ağı (Ethernet kablosu, adres, PLC ping): Bağlantı sayfasındaki kart ve olay kaydı için
+const ag = new Ag({ arayuz: process.env.AG_ARAYUZU || ayar.ag_arayuzu || 'en0', plcler: () => ayar.plcler, olay });
 // Kim, neyi, neyden neye, nereden değiştirdi. dosyaya=true ise yalnız dosyaya yazılır (program rampası gibi sık yazmalar).
 const degisiklikler = []; let degSurum = 1;
 function degisiklik(d, dosyaya) {
@@ -953,8 +955,6 @@ if (BULUT && EDGE_TOKEN) {
 }
 
 /* ---------- durum ---------- */
-// PLC ağı (Ethernet kablosu, adres, PLC ping): Bağlantı sayfasındaki kart ve olay kaydı için
-const ag = new Ag({ arayuz: process.env.AG_ARAYUZU || ayar.ag_arayuzu || 'en0', plcler: () => ayar.plcler, olay });
 function anlikDurum() {
   const d = {};
   for (const [k, v] of degerler) d[k] = [v.deger, v.ham, v.kalite, v.degisti, v.hata || ''];
