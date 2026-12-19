@@ -1166,7 +1166,7 @@ async function gecmisYukle(i){
 function startLive(j){
   // PLC haritasında bu sayfanın kullandığı parametreler yoksa şema simülasyon değerleriyle dolar: yanıltmasın diye
   // yalnız PLC'nin verdiğini gösteren canlı ünite sayfasına geçilir.
-  if (!((j.harita && j.harita.sinyaller) || []).some(s => /^O\d+-PAR-/.test(s.kod))) { location.replace('/unite#' + ('O' + ((/^#oda(\d+)$/.exec(location.hash) || [])[1] || 1))); return; }
+  if (!((j.harita && j.harita.sinyaller) || []).some(s => /^O\d+-PAR-/.test(s.kod))) { location.replace('/admin/unite#' + ('O' + ((/^#oda(\d+)$/.exec(location.hash) || [])[1] || 1))); return; }
   // üstte canlı sayfalar menüsü
   const mb = document.createElement('script'); mb.src = '/canli-bar.js'; mb.onload = () => window.MakomBar && MakomBar.kur(j); document.head.appendChild(mb);
   LIVE = { son: null, bag: false, alarmlar: (j.alarmlar && j.alarmlar.aktif) || [], programlar: j.programlar || {}, bulut: j.bulut === true, durum: j };
@@ -1175,7 +1175,7 @@ function startLive(j){
   const dt = $('demoTag'); dt.textContent = LIVE.bulut ? 'CANLI · BULUT' : 'CANLI · PLC'; dt.style.background = '#1b7f4b'; dt.style.color = '#fff';
   document.querySelector('.card.demo').hidden = true; $('manualPanel').hidden = true; $('scList').hidden = true; $('clearSc').hidden = true;
   const h = document.querySelector('#alarmPanel h2'); if (h) h.textContent = 'ALARMLAR';
-  const hint = document.querySelector('#alarmPanel .hint'); if (hint) hint.innerHTML = 'PLC değerlerinden servisin alarm kurallarıyla çıkar. Onay ve rafa kaldırma <a href="/alarmlar">Alarmlar</a> sayfasında; parametre ve program <a href="/ayarlar">Ayarlar</a> sayfasında.';
+  const hint = document.querySelector('#alarmPanel .hint'); if (hint) hint.innerHTML = 'PLC değerlerinden servisin alarm kurallarıyla çıkar. Onay ve rafa kaldırma <a href="/admin/alarmlar">Alarmlar</a> sayfasında; parametre ve program <a href="/admin/ayarlar">Ayarlar</a> sayfasında.';
   const sh = document.querySelector('#stages') && document.querySelector('#stages').previousElementSibling; 
   document.querySelectorAll('.hint').forEach(x => { if (/simülasyonu başlatmak/.test(x.textContent)) x.textContent = 'etap PLC\'deki PAR-ETAP değerinden'; if (/örnek tarifi/.test(x.textContent)) x.textContent = 'PLC\'deki parametreler (reçete programı yazar)'; });
   liveApply(j); gecmisYukle(sel);
@@ -1203,7 +1203,8 @@ for (let i=0;i<ROOMS;i++){
 const hm = /^#oda(\d{1,2})$/.exec(location.hash); if (hm) sel = clamp(+hm[1] - 1, 0, ROOMS-1);
 window.addEventListener('hashchange', () => { const m = /^#oda(\d{1,2})$/.exec(location.hash); if (m) selectRoom(+m[1] - 1); });
 render(); tickClock();
-fetch('/api/durum', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(j => { if (j && j.servis === 'makom-edge') startLive(j); }).catch(() => {});
+// Canlı (yönetim) görünümü yalnız /admin altında açılır; /bunker.html gibi adresler giriş yapılmış olsa da simülasyon kalır.
+if (/^\/admin(\/|$)/.test(location.pathname)) fetch('/api/durum', {cache:'no-store'}).then(r => { if (r.status === 401) location.href = '/giris?sonra=' + location.pathname; return r.ok ? r.json() : null; }).then(j => { if (j && j.servis === 'makom-edge') startLive(j); }).catch(() => {});
 setInterval(() => {
   if (LIVE) return;
   const dt = .25*speed/3600, n = Math.ceil(dt/.05);

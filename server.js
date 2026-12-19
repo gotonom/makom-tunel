@@ -220,7 +220,7 @@ input{font:inherit;padding:10px 12px;border:1px solid #cfd5e2;border-radius:8px}
 ${TEK_SIFRE ? '' : '<input id="k" autocomplete="username" placeholder="Kullanıcı adı" required autofocus autocapitalize="none">'}
 <input type="password" id="s" autocomplete="current-password" placeholder="Şifre" required${TEK_SIFRE ? ' autofocus' : ''}><button>Giriş</button><span id="m" role="status"></span></form>
 <script>document.getElementById('f').onsubmit=async e=>{e.preventDefault();const k=document.getElementById('k');const r=await fetch('/api/giris',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kullanici:k?k.value:'panel',sifre:document.getElementById('s').value})});
-if(r.ok){const n=new URLSearchParams(location.search).get('sonra')||'/tesis';location.href=/^\\/[a-z0-9.\\-]*$/i.test(n)?n:'/tesis';}else document.getElementById('m').textContent=(await r.json()).hata;};</script></body></html>`;
+if(r.ok){const n=new URLSearchParams(location.search).get('sonra')||'/admin';location.href=/^\\/(?!\\/)[a-z0-9.\\-\\/]*$/i.test(n)?n:'/admin';}else document.getElementById('m').textContent=(await r.json()).hata;};</script></body></html>`;
 
 http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
@@ -292,6 +292,16 @@ http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...GUVENLIK });
       return res.end(req.method === 'HEAD' ? undefined : GIRIS());
     }
+    // Yönetim sayfaları /admin altında (giriş ister); simülasyon sayfaları girişsiz ve hep simülasyon.
+    if (url === '/admin' || url.startsWith('/admin/')) {
+      const a = url.slice(6).replace(/\/$/, ''), sema = { '': '/index.html', '/bunker': '/bunker.html', '/tunel': '/tunel.html', '/oda': '/oda.html' }[a];
+      const govde = sema ? pages[sema] : liveP[a];
+      if (!govde) { res.writeHead(302, { Location: '/admin' }); return res.end(); }
+      if (!CANLI || !oturum(req)) { res.writeHead(302, { Location: CANLI ? `/giris?sonra=${url.replace(/\/$/, '')}` : '/' }); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...(sema ? { 'X-Content-Type-Options': 'nosniff' } : GUVENLIK) });
+      return res.end(req.method === 'HEAD' ? undefined : govde);
+    }
+    if (liveP[url]) { res.writeHead(302, { Location: '/admin' + url }); return res.end(); }   // eski adresler
     if (liveP[url]) {
       if (!CANLI || !oturum(req)) { res.writeHead(302, { Location: CANLI ? `/giris?sonra=${url}` : '/' }); return res.end(); }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...GUVENLIK });

@@ -225,7 +225,7 @@ function canli() {
     else dr.textContent = '';
   });
 }
-function alarmCiz() { const e = $('uAlarm'); if (!e) return; const al = uniteAlarm(secili); e.innerHTML = al.length ? `<a class="etiket o-${al[0].oncelik}" href="/alarmlar">${al.length} alarm</a>` : '<span class="etiket e-ok">alarm yok</span>'; }
+function alarmCiz() { const e = $('uAlarm'); if (!e) return; const al = uniteAlarm(secili); e.innerHTML = al.length ? `<a class="etiket o-${al[0].oncelik}" href="/admin/alarmlar">${al.length} alarm</a>` : '<span class="etiket e-ok">alarm yok</span>'; }
 function degCiz() {
   const e = $('uDeg'); if (!e) return;
   const u = secili, l = (M.durum.degisiklikler.liste || []).filter(d => d.unite === u || (d.kod && M.unite(d.kod) === u) || String(d.mesaj || '').startsWith(u + ':')).slice(0, 40);

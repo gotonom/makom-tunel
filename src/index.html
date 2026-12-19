@@ -655,6 +655,7 @@ function renderEnergy(t){
 
 /* ---------- drawer ---------- */
 function openUnit(id){
+  if (LIVE) return liveOpen(id);
   selected = id; renderDrawer(simT);
   $('drawer').classList.add('on'); $('scrim').classList.add('on'); $('drawer').setAttribute('aria-hidden','false');
   $('dClose').focus(); renderMaps(simT);
@@ -724,7 +725,84 @@ buildYard(); buildFarm(); buildLanes();
 legend('yardLegend', [...KINDS.b.stages.slice(0,4), ...KINDS.t.stages.slice(1,7), IDLE].filter((s,i,a) => a.findIndex(x => x.n === s.n) === i));
 legend('farmLegend', [...KINDS.r.stages, IDLE]);
 render(true);
-setInterval(() => { simT += .25*speed/3600; render(false); }, 250);
-let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => renderGantt(simT, true), 150); });
+const loop = setInterval(() => { simT += .25*speed/3600; render(false); }, 250);
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!LIVE) renderGantt(simT, true); }, 150); });
+
+/* ---------- yönetim görünümü (/admin): aynı Kontrol Merkezi, gerçek PLC verisiyle ----------
+   Simülasyon durur. Saha planında yalnız PLC haritasında olan üniteler canlıdır; olmayanlar "PLC'ye bağlı değil" görünür.
+   Örnek planlamaya dayanan bölümler (kompost yolculuğu, sıradaki işlemler, takvim, enerji) gizlenir; yerine PLC adres listesi gelir. */
+var LIVE = null;
+const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+const MODC = { otonom:'#34d399', manuel:'#fbbf24', yok:'#94a3b8' };
+function liveUnit(u){
+  const S = LIVE.sin.filter(s => s.kod.startsWith(u + '-')), d = LIVE.d, iyi = k => { const x = d[`${u}-${k}`]; return x && x[2] === 'iyi' ? x[0] : null; };
+  if (!S.length) return null;
+  const pr = S.filter(s => /^IN-T(K?\d)$/.test(s.kod.slice(u.length + 1)) && !/-IN-T[57]$/.test(s.kod) || /^B\d+-IN-T\d$/.test(s.kod)).map(s => iyi(s.kod.slice(u.length + 1)));
+  const ok = pr.filter(x => x != null), T = ok.length ? ok.reduce((a, c) => a + c, 0)/ok.length : null;
+  const mod = iyi('IN-MOD-OTONOM') === 5 ? 'otonom' : iyi('IN-MOD-MANUEL') === 5 ? 'manuel' : 'yok';
+  const al = LIVE.alarmlar.filter(a => a.unite === u && !a.raf && a.durum === 'aktif');
+  return { T, n: ok.length, N: pr.length, mod, modAd: { otonom:'OTONOM', manuel:'MANUEL', yok:'MOD ?' }[mod], al, yaz: S.filter(s => s.yazma === 'evet').length, hava: iyi('IN-T5') };
+}
+function liveOpen(id){ const k = id[0], i = +id.slice(1), u = k === 'b' ? `B${i+1}` : k === 't' ? `R${i+1}` : null; if (u && LIVE.sin.some(s => s.kod.startsWith(u + '-'))) location.href = k === 'b' ? `/admin/bunker#b${i+1}` : `/admin/tunel#t${i+1}`; }
+function liveRender(){
+  const now = new Date(), bag = LIVE.bag, B = [0,1,2].map(i => liveUnit(`B${i+1}`)), R = [0,1,2,3].map(i => liveUnit(`R${i+1}`));
+  setT('simClock', now.toLocaleTimeString('tr-TR',{hour12:false}));
+  setT('simDate', now.toLocaleDateString('tr-TR',{weekday:'long', day:'numeric', month:'long'}).toLocaleUpperCase('tr-TR'));
+  B.forEach((x, i) => {
+    const g = document.querySelector(`[data-u="b${i}"]`); g.classList.remove('fan'); g.style.opacity = x ? '' : '.45'; g.style.cursor = x ? '' : 'default';
+    $('yb'+i).setAttribute('fill', x ? MODC[x.mod] : '#475569'); $('yb'+i).setAttribute('opacity', x ? '.38' : '.8'); $('ybs'+i).setAttribute('width', '0');
+    setT('ybt'+i, x ? `${x.modAd} · ${x.n}/${x.N} prob${x.al.length ? ` · ${x.al.length} alarm` : ''}` : 'PLC’ye bağlı değil'); setT('ybx'+i, x ? `${fmt(x.T)}°` : '');
+    $('ybf'+i).setAttribute('fill', x && x.al.length ? 'var(--crit)' : x && bag ? 'var(--ok)' : 'var(--muted)');
+  });
+  R.forEach((x, i) => {
+    const g = document.querySelector(`[data-u="t${i}"]`); g.classList.remove('fan'); g.style.opacity = x ? '' : '.45'; g.style.cursor = x ? '' : 'default';
+    $('yt'+i).setAttribute('fill', x ? (x.mod === 'manuel' ? '#b45309' : x.mod === 'otonom' ? '#047857' : '#475569') : '#334155');
+    setT('ytt'+i, x ? `${x.modAd} ${fmt(x.T)}°` : 'BAĞLI DEĞİL');
+    $('ytf'+i).setAttribute('fill', x && x.al.length ? 'var(--crit)' : x && bag ? 'var(--ok)' : 'var(--muted)');
+  });
+  if (!LIVE.odalar){ LIVE.odalar = 1; for (let i=0;i<20;i++){ const g = document.querySelector(`[data-u="r${i}"]`); g.style.opacity = '.45'; g.style.cursor = 'default'; $('fr'+i).setAttribute('fill', '#334155'); $('frp'+i).setAttribute('width', 0); setT('frs'+i, '—'); setT('frt'+i, ''); setT('frc'+i, 'PLC’de'); setT('frd'+i, 'yok'); } }
+  const bagli = [...B, ...R].filter(Boolean), al = LIVE.alarmlar.filter(a => !a.raf && a.durum === 'aktif'), krit = al.filter(a => a.oncelik === 'kritik').length;
+  const b1 = B[0], r1 = R[0], plc = (LIVE.durum.ayar && (LIVE.durum.ayar.plc || (LIVE.durum.ayar.plcler || [])[0])) || {}, yazma = !!(LIVE.durum.ayar && LIVE.durum.ayar.yazma);
+  const rol = LIVE.durum.bulut ? (LIVE.durum.ben || {}).rol : 'yonetici', yetki = ['operator','yonetici'].includes(rol);
+  const kart = (cls, l, v, small, s) => `<div class="card kpi ${cls}"><span class="l">${l}</span><span class="v num">${v}<small>${small}</small></span><span class="s">${s}</span></div>`;
+  $('kpis').innerHTML =
+    kart('ok', 'PLC’ye bağlı ünite', bagli.length, '/ 27', `${B.filter(Boolean).length}/3 bunker · ${R.filter(Boolean).length}/4 tünel · 0/20 oda`) +
+    kart(bag ? 'ok' : 'crit', 'PLC bağlantısı', bag ? 'Bağlı' : 'Kopuk', '', `${esc(plc.host || '')}${plc.port ? ':' + plc.port : ''} · son veri ${LIVE.t ? new Date(LIVE.t).toLocaleTimeString('tr-TR',{hour12:false}) : '—'}`) +
+    kart(b1 && b1.al.length ? 'warn' : '', 'Bunker 1', b1 ? fmt(b1.T) : '—', '°C', b1 ? `${b1.modAd.toLocaleLowerCase('tr')} mod · ${b1.n}/${b1.N} prob okunuyor` : 'PLC’ye bağlı değil') +
+    kart(r1 && r1.al.length ? 'warn' : '', 'Tünel 1', r1 ? fmt(r1.T) : '—', '°C', r1 ? `${r1.modAd.toLocaleLowerCase('tr')} mod · ${r1.n}/${r1.N} prob${r1.hava != null ? ` · giriş havası ${fmt(r1.hava)} °C` : ''}` : 'PLC’ye bağlı değil') +
+    kart(krit ? 'crit' : al.length ? 'warn' : 'ok', 'Açık alarm', al.length, krit ? `${krit} kritik` : '', al.length ? esc(al[0].mesaj) : 'tesis normal') +
+    kart(yazma && yetki ? 'ok' : 'warn', 'Elle kumanda', yazma && yetki ? 'Açık' : 'Kilitli', '', !yazma ? 'Sahada yazma kapalı' : !yetki ? 'Hesabınız yalnız izleyebilir' : 'Bunker ve tünel sayfasından komut verilir');
+  setT('bellN', String(al.length)); $('bellBtn').className = 'ibtn bell' + (krit ? ' on' : al.length ? ' warn' : '');
+  $('summary').innerHTML = `<b>${bagli.length}</b> ünite PLC’ye bağlı${b1 ? ` · Bunker 1 <b>${fmt(b1.T)} °C</b>, ${b1.modAd.toLocaleLowerCase('tr')}` : ''}${r1 ? ` · Tünel 1 <b>${fmt(r1.T)} °C</b>, ${r1.modAd.toLocaleLowerCase('tr')}` : ''} · ${al.length ? `<b style="color:var(--${krit ? 'crit' : 'warn'})">${al.length} açık alarm</b>` : 'alarm yok'}`;
+  setHTML($('alarms'), al.length ? al.slice(0, 8).map(a => `<li class="al ${a.oncelik === 'kritik' ? 'crit' : 'warn'}"><i class="sev">${a.oncelik === 'kritik' ? 'KRİTİK' : 'UYARI'}</i><b>${esc(a.unite || '')} · ${esc(a.mesaj)}</b><span style="grid-row:span 2;font-size:12px;color:var(--muted)">${a.onay ? 'onaylandı' : 'onaysız'}</span><span>${esc(a.yapilacak || '')} · ${new Date(a.geldi).toLocaleTimeString('tr-TR',{hour12:false})}</span></li>`).join('') + '<li class="empty"><a href="/admin/alarmlar">Alarmlar sayfasında onayla →</a></li>'
+    : `<li class="empty">${bag ? 'Tesiste açık alarm yok.' : 'PLC bağlantısı yok, alarm okunamıyor.'}</li>`, true);
+  setT('alSub', `${al.length} aktif · PLC’den`);
+  const deg = s => { const x = LIVE.d[s.kod]; if (!x || x[2] !== 'iyi') return x && x[2] === 'gecersiz' ? 'prob takılı değil' : '—'; if (s.secenek){ const o = s.secenek.find(o => o.v === x[0]); return o ? `${o.ad} (${x[0]})` : x[0] === 0 ? 'değer yok (0)' : String(x[0]); } return `${fmt(x[0], /°C/.test(s.birim) ? 1 : 0)} ${s.birim || ''}`; };
+  setHTML($('plcRows'), LIVE.sin.slice().sort((a, c) => parseInt(a.adres) - parseInt(c.adres)).map(s => `<tr><td class="mono"><b>${esc(s.adres)}</b></td><td>${esc(s.mtanim || s.aciklama || s.kod)}<small>${esc(s.mkayit || '')}</small></td><td><span class="yz ${s.yazma === 'evet' ? 'y' : ''}">${s.yazma === 'evet' ? 'YAZ' : 'OKU'}</span></td><td class="mono" style="text-align:right"><b>${esc(deg(s))}</b></td></tr>`).join(''), true);
+}
+function startLive(j){
+  clearInterval(loop); if (selected) closeUnit();
+  LIVE = { durum: j, d: j.d || {}, sin: (j.harita && j.harita.sinyaller) || [], alarmlar: (j.alarmlar && j.alarmlar.aktif) || [], bag: !!(j.baglanti && /bagli|kismen/.test(j.baglanti.durum)), t: j.t };
+  const mb = document.createElement('script'); mb.src = '/canli-bar.js'; mb.onload = () => window.MakomBar && MakomBar.kur(j); document.head.appendChild(mb);
+  document.querySelector('.eyebrow').lastChild.textContent = `Tesis kontrol merkezi · canlı · ${j.bulut ? 'bulut' : 'saha'} · gerçek PLC verisi`;
+  $('speedSeg').style.display = 'none'; $('restartBtn').style.display = 'none';
+  document.querySelector('section.conv').style.display = 'none'; $('queue').closest('section').style.display = 'none'; $('gantt').closest('section').style.display = 'none'; document.querySelector('.bottom').style.display = 'none';
+  const st = document.createElement('style'); st.textContent = '.plc table{width:100%;border-collapse:collapse;font-size:13.5px}.plc th{text-align:left;font:600 11px var(--f-mono,monospace);letter-spacing:.08em;color:var(--muted);padding:6px 10px;text-transform:uppercase}.plc td{padding:8px 10px;border-top:1px solid var(--line);vertical-align:middle}.plc td small{display:block;color:var(--muted);font-size:11.5px}.plc .yz{font:700 11px var(--f-mono,monospace);padding:3px 8px;border-radius:99px;background:var(--bg-2);color:var(--ink-2)}.plc .yz.y{background:#fbbf24;color:#1c1917}.plc .tw{overflow-x:auto;padding:0 10px 12px}.plc .mono{font-family:var(--f-mono,ui-monospace,monospace)}';
+  document.head.appendChild(st);
+  const sec = document.createElement('section'); sec.className = 'card plc'; sec.setAttribute('aria-label', 'PLC adresleri');
+  sec.innerHTML = `<div class="ch"><h2>PLC adresleri <small>MAKOM listesi · canlı değerler</small></h2><a class="aside" href="/admin/sinyaller">Tümü ve ayrıntı →</a></div><div class="tw"><table><thead><tr><th>Adres</th><th>Tanım</th><th>Erişim</th><th style="text-align:right">PLC’de şu an</th></tr></thead><tbody id="plcRows"></tbody></table></div>`;
+  document.querySelector('.mid').insertBefore(sec, document.querySelector('.mid .side'));
+  legend('yardLegend', [{n:'Otonom mod', c:MODC.otonom}, {n:'Manuel mod', c:MODC.manuel}, {n:'Mod bildirilmiyor', c:MODC.yok}, {n:'PLC’ye bağlı değil', c:'#475569'}]);
+  legend('farmLegend', [{n:'Üretim odaları henüz PLC’ye bağlı değil', c:'#334155'}]);
+  document.querySelectorAll('.card.map .aside').forEach((a, i) => a.textContent = i ? '' : 'Bağlı bunker ya da tünele dokunun: yönetim paneli açılır');
+  document.querySelector('.foot span').textContent = 'MAKOM Kompost · tesis kontrol merkezi · canlı PLC verisi';
+  document.title = 'MAKOM Kontrol Merkezi · yönetim';
+  liveRender(); setInterval(liveRender, 1000);
+  const es = new EventSource('/api/akis');
+  es.addEventListener('degerler', e => { const a = JSON.parse(e.data); LIVE.d = a.d || LIVE.d; LIVE.t = a.t; LIVE.bag = !!(a.baglanti && /bagli|kismen/.test(a.baglanti.durum)); if (window.MakomBar && MakomBar.veriGeldi) MakomBar.veriGeldi(a); });
+  es.addEventListener('alarmlar', e => { LIVE.alarmlar = JSON.parse(e.data).aktif || []; if (window.MakomBar) MakomBar.alarmlar(LIVE.alarmlar); });
+  es.onerror = () => { LIVE.bag = false; };
+}
+if (/^\/admin(\/|$)/.test(location.pathname)) fetch('/api/durum', {cache:'no-store'}).then(r => { if (r.status === 401) location.href = '/giris?sonra=/admin'; return r.ok ? r.json() : null; }).then(j => { if (j && j.servis === 'makom-edge') startLive(j); }).catch(() => {});
 })();
 </script>

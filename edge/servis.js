@@ -1039,10 +1039,18 @@ http.createServer(async (req, res) => {
       return json(res, k, v);
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+    // Yönetim sayfaları /admin altında: ana sayfa Kontrol Merkezi (gerçek veriyle), şemalı paneller ve canlı sayfalar.
+    // Simülasyon (/index.html, /bunker.html, /tunel.html, /oda.html) ayrı kalır ve hep simülasyondur.
+    if (url === '/' || url === '/admin/') { res.writeHead(302, { Location: '/admin' }); return res.end(); }
+    if (url === '/admin' || url.startsWith('/admin/')) {
+      const a = url.slice(6).replace(/\/$/, ''), sema = { '': 'index.html', '/bunker': 'bunker.html', '/tunel': 'tunel.html', '/oda': 'oda.html' }[a];
+      if (sema) return dosyaGonder(res, path.join(DOCS, sema));
+      if (SAYFALAR[a] && !a.includes('.')) return dosyaGonder(res, path.join(DIZIN, SAYFALAR[a]));
+      res.writeHead(302, { Location: '/admin' }); return res.end();
+    }
+    if (SAYFALAR[url] && !url.includes('.')) { res.writeHead(302, { Location: '/admin' + url }); return res.end(); }   // eski adresler
     if (SAYFALAR[url]) return dosyaGonder(res, path.join(DIZIN, SAYFALAR[url]));
     if (url === '/sinyaller.html') return dosyaGonder(res, path.join(DIZIN, 'sinyaller.html'));
-    // sahada ana adres canlı genel bakışı açar (demo simülasyonu /index.html adresinde durur)
-    if (url === '/') return dosyaGonder(res, path.join(DIZIN, 'tesis.html'));
     const ad = path.normalize(url).replace(/^([/\\])+/, '');
     if (ad.includes('..')) { res.writeHead(400); return res.end(); }
     return dosyaGonder(res, path.join(DOCS, ad.endsWith('.html') || ad.startsWith('og') ? ad : ad + '.html'));

@@ -29,7 +29,7 @@
   .mk-bant.sari{background:#fff1dc;color:#7a4a00}
   body.mk-bayat .wrap{opacity:.5;filter:grayscale(1)}`;
   document.head.appendChild(st);
-  const SAY = [['/tesis', 'Genel bakış'], ['/unite', 'Canlı üniteler'], ['/uretim', 'Üretim'], ['/bunker.html', 'Bunker'], ['/tunel.html', 'Tünel'], ['/oda.html', 'Odalar'], ['/alarmlar', 'Alarmlar'], ['/ayarlar', 'Ayarlar ve reçeteler'], ['/sinyaller', 'Sinyaller'], ['/baglanti', 'Bağlantı ve harita']];
+  const SAY = [['/admin', 'Genel bakış'], ['/admin/bunker', 'Bunker'], ['/admin/tunel', 'Tünel'], ['/admin/uretim', 'Üretim'], ['/admin/alarmlar', 'Alarmlar'], ['/admin/ayarlar', 'Ayarlar ve reçeteler'], ['/admin/sinyaller', 'PLC adresleri'], ['/admin/baglanti', 'Bağlantı ve harita'], ['/admin/tesis', 'PLC durumu'], ['/', 'Simülasyon ↗']];
   let bar;
   window.MakomBar = {
     kur(durum) {
@@ -37,7 +37,7 @@
       if (bar) return;
       bar = document.createElement('nav'); bar.className = 'mk-bar'; bar.setAttribute('aria-label', 'Canlı sayfalar');
       const yol = location.pathname.replace(/\/$/, '');
-      bar.innerHTML = `<b>MAKOM · ${durum && durum.bulut ? 'bulut' : 'saha'}</b>` + SAY.map(([u, ad]) => `<a href="${u}"${yol === u ? ' class="secili"' : ''}>${ad}${u === '/alarmlar' ? '<span id="mkAl"></span>' : ''}</a>`).join('')
+      bar.innerHTML = `<b>MAKOM · ${durum && durum.bulut ? 'bulut' : 'saha'}</b>` + SAY.map(([u, ad]) => `<a href="${u}"${yol === u ? ' class="secili"' : ''}>${ad}${u === '/admin/alarmlar' ? '<span id="mkAl"></span>' : ''}</a>`).join('')
         + `<span class="sag">${durum && durum.ben && durum.bulut ? String(durum.ben.kim).replace(/[<>&"]/g, '') : 'yerel panel'}</span>`;
       document.body.insertBefore(bar, document.body.firstChild);
       // panelin kendi modül menüsü (demo merkezine götürür) canlıda gizlenir; üstteki menü yerini alır

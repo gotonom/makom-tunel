@@ -275,14 +275,14 @@ function ac(kod, sessiz) {
     ${yazilir && !s.secenek ? `<h4>Hedef yaz</h4><div class="yazkutu"><input id="cYaz" inputmode="decimal" placeholder="${s.min ?? ''}–${s.max ?? ''}" aria-label="Yeni değer"><span>${esc(s.birim)}</span><button class="btn" id="cYazBtn">Yaz</button></div><div class="mesaj" id="cYazM"></div><p class="ipucu">Aralık ${s.min ?? '—'}–${s.max ?? '—'}${s.adim ? ` · bir seferde en çok ${s.adim}` : ''}. Değer PLC'ye yazılır ve geri okunarak doğrulanır.</p>` : ''}
     <h4>Son değerler <select id="cSaat" style="font-size:12px;padding:2px 6px;margin-left:6px"><option value="1">1 saat</option><option value="6">6 saat</option><option value="24" selected>24 saat</option><option value="168">7 gün</option></select></h4><svg class="trend" id="cTrend"></svg>
     <h4>Bilgi</h4><dl class="bilgi">
-      <dt>Adres</dt><dd class="kod">${esc(ALAN[s.alan])} ${esc(s.adres)} <a class="btn ghost kucuk" href="/baglanti?alan=${{ coil: 'COIL', di: 'DI', ir: 'IR', hr: 'HR' }[s.alan]}&adres=${encodeURIComponent(String(s.adres).split('.')[0])}&plc=${encodeURIComponent(s.plc || '')}" title="Bu adresi Bağlantı sayfasında bütün tip ve sıralarla oku">Yokla</a></dd>
+      <dt>Adres</dt><dd class="kod">${esc(ALAN[s.alan])} ${esc(s.adres)} <a class="btn ghost kucuk" href="/admin/baglanti?alan=${{ coil: 'COIL', di: 'DI', ir: 'IR', hr: 'HR' }[s.alan]}&adres=${encodeURIComponent(String(s.adres).split('.')[0])}&plc=${encodeURIComponent(s.plc || '')}" title="Bu adresi Bağlantı sayfasında bütün tip ve sıralarla oku">Yokla</a></dd>
       <dt>Kod</dt><dd><button class="btn ghost kucuk" id="cKopya">Kodu kopyala</button></dd>
       <dt>Protokol adresi</dt><dd>${s.protokol} · ${esc(s.tip)}${s.olcek !== 1 ? ` · ×${esc(s.olcek)}` : ''}${s.ofset ? ` · +${esc(s.ofset)}` : ''}</dd>
       <dt>Ham</dt><dd class="kod" id="cHam">—</dd><dt>Son değişim</dt><dd id="cZm">—</dd>
       ${s.yazma ? `<dt>Yazma</dt><dd>${s.yazma === 'evet' ? (s.secenek ? `evet · yalnız ${s.secenek.map(o => o.v).join(', ')}` : `evet · ${s.min ?? ''}–${s.max ?? ''} ${esc(s.birim)}`) : 'yalnız servis'}${s.geri ? ` · geri bildirim ${esc(s.geri)}` : ''}</dd>` : ''}
       <dt>Kart / kanal</dt><dd>${esc(s.kart || '— (henüz yok)')}</dd><dt>PLC</dt><dd>${esc(s.plc || '')}</dd>${s.grup ? `<dt>Grup</dt><dd>${esc(s.grup)}</dd>` : ''}
     </dl>
-    <p class="ipucu"><a href="/ayarlar#${esc(M.unite(s.kod))}">${esc(M.unite(s.kod))} ayarları</a> · <a href="/tesis">Genel bakış</a></p>`;
+    <p class="ipucu"><a href="/admin/ayarlar#${esc(M.unite(s.kod))}">${esc(M.unite(s.kod))} ayarları</a> · <a href="/admin/tesis">Genel bakış</a></p>`;
   if (!$('cek').classList.contains('acik')) M.oncekiOdak = document.activeElement;
   $('cek').classList.add('acik'); $('cKapat').focus({ preventScroll: true });
   history.replaceState(null, '', '#' + encodeURIComponent(s.kod));

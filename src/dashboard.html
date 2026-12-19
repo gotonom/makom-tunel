@@ -1210,7 +1210,7 @@ function startLive(j){
   const dt = $('demoTag'); dt.textContent = LIVE.bulut ? 'CANLI · BULUT' : 'CANLI · PLC'; dt.style.background = '#1b7f4b'; dt.style.color = '#fff';
   document.querySelector('.card.demo').hidden = true; $('manualPanel').hidden = true; $('scList').hidden = true; $('clearSc').hidden = true;
   const h = document.querySelector('#alarmPanel h2'); if (h) h.textContent = 'ALARMLAR';
-  const hint = document.querySelector('#alarmPanel .hint'); if (hint) hint.innerHTML = 'PLC değerlerinden servisin alarm kurallarıyla çıkar. Onay ve rafa kaldırma <a href="/alarmlar">Alarmlar</a> sayfasında; parametre ve program <a href="/ayarlar">Ayarlar</a> sayfasında.';
+  const hint = document.querySelector('#alarmPanel .hint'); if (hint) hint.innerHTML = 'PLC değerlerinden servisin alarm kurallarıyla çıkar. Onay ve rafa kaldırma <a href="/admin/alarmlar">Alarmlar</a> sayfasında; parametre ve program <a href="/admin/ayarlar">Ayarlar</a> sayfasında.';
   document.querySelectorAll('.hint, .sub, span, small').forEach(x => { if (x.children.length === 0 && /simülasyonu başlatmak/.test(x.textContent)) x.textContent = '· etap PLC\'deki PAR-ETAP değerinden; program Ayarlar sayfasından'; });
   liveApply(j);
   const es = new EventSource('/api/akis');
@@ -1234,7 +1234,8 @@ const tm = /^#t([1-4])$/.exec(location.hash); if (tm) $('tunelNo').textContent =
   });
 });
 s = defaultState(); step(0.001); render(); tickClock();
-fetch('/api/durum', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(j => { if (j && j.servis === 'makom-edge') startLive(j); }).catch(() => {});
+// Canlı (yönetim) görünümü yalnız /admin altında açılır; /bunker.html gibi adresler giriş yapılmış olsa da simülasyon kalır.
+if (/^\/admin(\/|$)/.test(location.pathname)) fetch('/api/durum', {cache:'no-store'}).then(r => { if (r.status === 401) location.href = '/giris?sonra=' + location.pathname; return r.ok ? r.json() : null; }).then(j => { if (j && j.servis === 'makom-edge') startLive(j); }).catch(() => {});
 setInterval(() => {
   if (LIVE) return;
   const dt = 0.25*speed/3600;

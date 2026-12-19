@@ -2,7 +2,7 @@
 // Aynı sayfalar sahadaki bilgisayarda (servis.js, giriş yok) ve bulutta (server.js, girişli) çalışır.
 'use strict';
 (() => {
-const SAYFALAR = [['/tesis', 'Genel bakış'], ['/unite', 'Canlı üniteler'], ['/uretim', 'Üretim'], ['/bunker.html', 'Bunker'], ['/tunel.html', 'Tünel'], ['/oda.html', 'Odalar'], ['/alarmlar', 'Alarmlar'], ['/ayarlar', 'Ayarlar ve reçeteler'], ['/sinyaller', 'Sinyaller'], ['/baglanti', 'Bağlantı ve harita']];
+const SAYFALAR = [['/admin', 'Genel bakış'], ['/admin/bunker', 'Bunker'], ['/admin/tunel', 'Tünel'], ['/admin/uretim', 'Üretim'], ['/admin/alarmlar', 'Alarmlar'], ['/admin/ayarlar', 'Ayarlar ve reçeteler'], ['/admin/sinyaller', 'PLC adresleri'], ['/admin/baglanti', 'Bağlantı ve harita'], ['/admin/tesis', 'PLC durumu'], ['/', 'Simülasyon ↗']];
 const ROL = { izleyici: 1, operator: 2, yonetici: 3 };
 const ROL_ADI = { izleyici: 'izleyici', operator: 'operatör', yonetici: 'yönetici' };
 const M = window.M = { durum: null, dinle: {} };
@@ -75,7 +75,7 @@ function ust() {
   const D = M.durum, a = D.alarmSayisi || {}, h = document.querySelector('header.ust') || document.body.insertBefore(document.createElement('header'), document.body.firstChild);
   h.className = 'ust';
   const bulut = D.bulut === true;
-  h.innerHTML = `<h1>MAKOM · ${bulut ? 'bulut' : 'saha'}</h1><nav>${SAYFALAR.map(([u, ad]) => `<a href="${u}"${location.pathname === u ? ' class="secili"' : ''}>${ad}${u === '/alarmlar' ? `<span id="ustAlarm"></span>` : ''}</a>`).join('')}</nav>
+  h.innerHTML = `<h1>MAKOM · ${bulut ? 'bulut' : 'saha'}</h1><nav>${SAYFALAR.map(([u, ad]) => `<a href="${u}"${location.pathname === u ? ' class="secili"' : ''}>${ad}${u === '/admin/alarmlar' ? `<span id="ustAlarm"></span>` : ''}</a>`).join('')}</nav>
     <div class="sag"><span id="ustBag"></span>${bulut ? `<span>${M.esc(D.ben.kim)} · ${ROL_ADI[D.ben.rol] || D.ben.rol}</span>` : '<span>yerel panel</span>'}<button class="tema" id="temaBtn" title="Açık / koyu tema" aria-label="Temayı değiştir">${document.documentElement.dataset.tema === 'koyu' ? '☀' : '☾'}</button>${bulut ? '<button id="cikis">Çıkış</button>' : ''}</div>`;
   $('temaBtn').onclick = M.temaDegistir;
   if (bulut) $('cikis').onclick = async () => { await fetch('/api/cikis', { method: 'POST', headers: { 'Content-Type': 'application/json' } }); location.href = '/giris'; };

@@ -1087,7 +1087,8 @@ function startLive(j){
   es.addEventListener('alarmlar', e => { LIVE.alarmlar = JSON.parse(e.data).aktif || []; if (window.MakomBar) MakomBar.alarmlar(LIVE.alarmlar); if (LIVE.son) liveApply(LIVE.son); });
   es.onerror = () => { LIVE.bag = false; render(); };
 }
-fetch('/api/durum', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(j => { if (j && j.servis === 'makom-edge') startLive(j); }).catch(() => {});
+// Canlı (yönetim) görünümü yalnız /admin altında açılır; /bunker.html gibi adresler giriş yapılmış olsa da simülasyon kalır.
+if (/^\/admin(\/|$)/.test(location.pathname)) fetch('/api/durum', {cache:'no-store'}).then(r => { if (r.status === 401) location.href = '/giris?sonra=' + location.pathname; return r.ok ? r.json() : null; }).then(j => { if (j && j.servis === 'makom-edge') startLive(j); }).catch(() => {});
 
 /* ---------- boot ---------- */
 function tick(){ const d = new Date(); setT('clock', d.toLocaleTimeString('tr-TR',{hour12:false})); setT('dateLbl', d.toLocaleDateString('tr-TR')); }

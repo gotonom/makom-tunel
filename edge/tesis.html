@@ -212,21 +212,21 @@ function dikkatCiz() {
   const D = M.durum, l = [], op = M.rol('operator');
   const b = D.baglanti || {};
   if (b.durum === 'edge-yok') l.push({ ic: '!', sinif: 'kritik', ne: 'Saha bilgisayarı buluta bağlı değil', alt: `${esc(b.hata || '')} · PLC kendi programıyla çalışmaya devam eder` });
-  else if (b.durum && b.durum !== 'bagli' && b.durum !== 'bekliyor') l.push({ ic: '!', sinif: 'kritik', ne: 'PLC bağlantısı yok', alt: esc(b.hata || b.durum), is: '<a class="btn ghost kucuk" href="/baglanti">Bağlantı</a>' });
+  else if (b.durum && b.durum !== 'bagli' && b.durum !== 'bekliyor') l.push({ ic: '!', sinif: 'kritik', ne: 'PLC bağlantısı yok', alt: esc(b.hata || b.durum), is: '<a class="btn ghost kucuk" href="/admin/baglanti">Bağlantı</a>' });
   const sv = k => { const x = D.d[k]; return x && x[2] === 'iyi' ? x[0] : null; };
   if (sv('SYS-IN-ESTOP') === 1) l.push({ ic: '!', sinif: 'kritik', ne: 'Acil stop basılı', alt: 'Neden giderilmeden kurtarmayın; kurtarma sahada yapılır' });
-  if (D.ayar.yazma && sv('SYS-IN-SAFE') === 1) l.push({ ic: '!', sinif: 'orta', ne: 'PLC güvenli modda: bilgisayarın hedeflerini uygulamıyor', alt: 'Watchdog veya uzaktan kontrol isteği; Sinyaller sayfasından uzaktan kontrol istenir', is: '<a class="btn ghost kucuk" href="/sinyaller">Sinyaller</a>' });
-  else if (D.ayar.yazma && sv('SYS-IN-REMOTE') === 0) l.push({ ic: '▲', sinif: 'orta', ne: 'PLC uzaktan kontrolde değil', alt: 'Yazılan hedefler uygulanmaz', is: '<a class="btn ghost kucuk" href="/sinyaller">Sinyaller</a>' });
+  if (D.ayar.yazma && sv('SYS-IN-SAFE') === 1) l.push({ ic: '!', sinif: 'orta', ne: 'PLC güvenli modda: bilgisayarın hedeflerini uygulamıyor', alt: 'Watchdog veya uzaktan kontrol isteği; Sinyaller sayfasından uzaktan kontrol istenir', is: '<a class="btn ghost kucuk" href="/admin/sinyaller">Sinyaller</a>' });
+  else if (D.ayar.yazma && sv('SYS-IN-REMOTE') === 0) l.push({ ic: '▲', sinif: 'orta', ne: 'PLC uzaktan kontrolde değil', alt: 'Yazılan hedefler uygulanmaz', is: '<a class="btn ghost kucuk" href="/admin/sinyaller">Sinyaller</a>' });
   const al = (D.alarmlar.aktif || []).filter(a => !a.raf && !a.onay).sort((x, y) => (['kritik', 'yuksek', 'orta', 'dusuk'].indexOf(x.oncelik) - ['kritik', 'yuksek', 'orta', 'dusuk'].indexOf(y.oncelik)) || x.geldi - y.geldi);
   for (const a of al.slice(0, 5)) l.push({ ic: a.durum !== 'aktif' ? '✓' : a.oncelik === 'kritik' ? '!' : '▲', sinif: a.durum !== 'aktif' ? 'bos' : M.ONCELIK(a.oncelik), ne: String(a.mesaj).startsWith(a.unite) ? esc(a.mesaj) : `${esc(a.unite)} · ${esc(a.mesaj)}`, alt: `${ONC[a.oncelik] || ''} · ${a.durum === 'aktif' ? 'etkin' : 'düzeldi, onay bekliyor'} · ${yas(a.geldi)}${a.yapilacak ? ` · ${esc(a.yapilacak)}` : ''}`,
     is: op && !String(a.id).startsWith('BULUT:') ? `<button class="btn kucuk" data-onay="${esc(a.id)}">Onayla</button>` : '' });
-  if (al.length > 5) l.push({ ic: '+', sinif: 'mavi', ne: `${al.length - 5} onaysız alarm daha`, is: '<a class="btn ghost kucuk" href="/alarmlar">Alarmlar</a>' });
-  for (const [u, p] of Object.entries(D.programlar || {})) if (p.durum === 'calisiyor' && p.donmus && !/^sayım/.test(p.donmus)) l.push({ ic: '⏸', sinif: 'orta', ne: `${esc(u)} programı ilerlemiyor`, alt: esc(p.donmus), is: `<a class="btn ghost kucuk" href="/ayarlar#${esc(u)}">Ayarlar</a>` });
-  if ((D.oneriler || []).length) l.push({ ic: '✎', sinif: 'mavi', ne: `${D.oneriler.length} değişiklik sahada onay bekliyor`, alt: 'Buluttan gelen ve yazma kapısını etkileyen istekler', is: '<a class="btn ghost kucuk" href="/baglanti">Gözden geçir</a>' });
+  if (al.length > 5) l.push({ ic: '+', sinif: 'mavi', ne: `${al.length - 5} onaysız alarm daha`, is: '<a class="btn ghost kucuk" href="/admin/alarmlar">Alarmlar</a>' });
+  for (const [u, p] of Object.entries(D.programlar || {})) if (p.durum === 'calisiyor' && p.donmus && !/^sayım/.test(p.donmus)) l.push({ ic: '⏸', sinif: 'orta', ne: `${esc(u)} programı ilerlemiyor`, alt: esc(p.donmus), is: `<a class="btn ghost kucuk" href="/admin/ayarlar#${esc(u)}">Ayarlar</a>` });
+  if ((D.oneriler || []).length) l.push({ ic: '✎', sinif: 'mavi', ne: `${D.oneriler.length} değişiklik sahada onay bekliyor`, alt: 'Buluttan gelen ve yazma kapısını etkileyen istekler', is: '<a class="btn ghost kucuk" href="/admin/baglanti">Gözden geçir</a>' });
   const e = $('dikkat');
   const onayli = (D.alarmlar.aktif || []).filter(a => !a.raf && a.onay && a.durum === 'aktif').length;
   $('dkDuyuru').textContent = l.length ? `${l.length} konu dikkat istiyor` : 'Dikkat isteyen konu yok';
-  if (!l.length) { e.className = 'dikkat temiz'; e.innerHTML = `<span style="font-size:18px">✓</span> Şu an dikkat isteyen bir şey yok${onayli ? ` · ${onayli} onaylanmış alarm sürüyor (<a href="/alarmlar">Alarmlar</a>)` : ''}`; return; }
+  if (!l.length) { e.className = 'dikkat temiz'; e.innerHTML = `<span style="font-size:18px">✓</span> Şu an dikkat isteyen bir şey yok${onayli ? ` · ${onayli} onaylanmış alarm sürüyor (<a href="/admin/alarmlar">Alarmlar</a>)` : ''}`; return; }
   e.className = 'dikkat';
   e.innerHTML = `<h2>Şimdi dikkat isteyenler <span class="etiket e-mut">${l.length}</span></h2>` + l.map(x => `<div class="dk"><span class="ic ${x.sinif}">${x.ic}</span><div class="ne">${x.ne}${x.alt ? `<small>${x.alt}</small>` : ''}</div><div class="is">${x.is || ''}</div></div>`).join('');
   e.querySelectorAll('[data-onay]').forEach(b => b.onclick = async () => { b.disabled = true; const r = await M.komut('alarm-onayla', { id: b.dataset.onay }); if (!r.ok) b.disabled = false; });
@@ -258,8 +258,8 @@ function hatCiz() {
 // ünite kartına tıklayınca o ünitenin operatör paneli açılır
 function panelAdresi(u) {
   const c = M.sinif(u), n = +u.replace(/\D/g, '');
-  if (c === 'O' && (!M.kodlar || ![...M.kodlar.keys()].some(k => k.startsWith(u + '-PAR-')))) return `/unite#${u}`;
-  return c === 'B' ? `/bunker.html#b${n}` : c === 'R' ? `/tunel.html#t${n}` : c === 'O' ? `/oda.html#oda${String(n).padStart(2, '0')}` : `/ayarlar#${u}`;
+  if (c === 'O' && (!M.kodlar || ![...M.kodlar.keys()].some(k => k.startsWith(u + '-PAR-')))) return `/admin/unite#${u}`;
+  return c === 'B' ? `/admin/bunker#b${n}` : c === 'R' ? `/admin/tunel#t${n}` : c === 'O' ? `/admin/oda#oda${String(n).padStart(2, '0')}` : `/admin/ayarlar#${u}`;
 }
 const ONC_SIRA = ['kritik', 'yuksek', 'orta', 'dusuk'];
 const UST = { B: 80, R: 62, O: 28, S: 6 };   // bu sıcaklığın üstündeki prob renklenir (alarm eşiklerine yakın)
@@ -289,7 +289,7 @@ function tesisCiz() {
       return `<div class="uk" data-u="${esc(u)}"><div class="bas"><a class="uk-ad" href="${panelAdresi(u)}">${esc(u)}</a><span><span class="fanl"></span> <span class="rz gizli"></span></span></div>
         <div class="buyuk"><span class="ana">—</span><small>°C</small></div><div class="maks"></div><div class="alt"></div>
         ${n ? `<div class="prob" aria-hidden="true">${'<i></i>'.repeat(n)}</div>` : ''}
-        <div class="git"><a href="/unite#${esc(u)}">Canlı</a><a href="/ayarlar#${esc(u)}">Ayarlar</a><button type="button" data-raf="${esc(u)}">Raf</button></div>
+        <div class="git"><a href="/admin/unite#${esc(u)}">Canlı</a><a href="/admin/ayarlar#${esc(u)}">Ayarlar</a><button type="button" data-raf="${esc(u)}">Raf</button></div>
         <div class="prog"></div><div class="cubuk gizli"><i></i></div></div>`; }).join('')}</div></div>`;
   }
   $('tesis').innerHTML = h;
@@ -445,7 +445,7 @@ function detayAc(k, yenile) {
     <dl><dt>Kalite</dt><dd>${KAL[q] || esc(q)}</dd><dt>Ham</dt><dd>${x && x[1] != null ? esc(x[1]) : '—'}</dd><dt>Adres</dt><dd>${esc({ coil: 'Coil', di: 'DI', ir: 'IR', hr: 'HR' }[s.alan])} ${esc(s.adres)} · ${esc(s.tip)}${s.olcek !== 1 ? ` · ×${esc(s.olcek)}` : ''}</dd>
     <dt>Kart / kanal</dt><dd>${esc(s.kart || '— (henüz yok)')}</dd><dt>PLC</dt><dd>${esc(s.plc || '')}</dd>${s.yazma ? `<dt>Yazma</dt><dd>${s.yazma === 'evet' ? `evet · ${s.min ?? ''}–${s.max ?? ''} ${esc(s.birim)}` : 'yalnız servis'}</dd>` : ''}
     <dt>Son değişim</dt><dd>${x && x[3] ? M.saat(x[3]) : '—'}</dd>${x && x[4] ? `<dt>Hata</dt><dd style="color:var(--crit)">${esc(x[4])}</dd>` : ''}</dl>
-    <p style="margin:10px 0 0;font-size:12.5px"><a href="/sinyaller#${encodeURIComponent(s.kod)}">Sinyallerde aç</a> · <a href="/ayarlar#${esc(M.unite(s.kod))}">${esc(M.unite(s.kod))} ayarları</a></p>`;
+    <p style="margin:10px 0 0;font-size:12.5px"><a href="/admin/sinyaller#${encodeURIComponent(s.kod)}">Sinyallerde aç</a> · <a href="/admin/ayarlar#${esc(M.unite(s.kod))}">${esc(M.unite(s.kod))} ayarları</a></p>`;
   if (!yenile) $('detay').classList.add('acik');
 }
 document.querySelector('#detay .kapat').onclick = () => { $('detay').classList.remove('acik'); seciliKod = ''; };

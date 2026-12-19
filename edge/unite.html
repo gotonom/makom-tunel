@@ -116,7 +116,7 @@ function kur() {
   <div class="kart"><h2>Alarmlar <small id="alOzet"></small></h2><div id="alList"></div></div>
   <div class="kart"><h2>PLC adres listesi <small>MAKOM'un gönderdiği liste ile aynı sıra ve adlar · PLC ekibiyle konuşurken buradan bakın</small></h2>
     <div class="tasma"><table class="t"><thead><tr><th>Modbus adres</th><th>Tanım (MAKOM listesi)</th><th>Register</th><th>Oku / Yaz</th><th>Bizim kod</th><th class="num">Ham değer</th><th class="num">Gösterilen</th><th>Panelden yazılır mı</th></tr></thead>
-    <tbody>${sl.map(s => `<tr data-k="${esc(s.kod)}"><td class="adr">${esc(s.adres)}</td><td>${esc(s.mtanim || s.aciklama)}</td><td>${esc(s.mkayit || '')}</td><td>${s.merisim ? `<span class="etiket ${/yaz/i.test(s.merisim) ? 'e-yaz' : 'e-oku'}">${esc(s.merisim)}</span>` : ''}</td><td class="kod"><a href="/sinyaller#${encodeURIComponent(s.kod)}">${esc(s.kod)}</a></td><td class="num ham">—</td><td class="num gos">—</td><td>${s.yazma === 'evet' ? '<span class="etiket e-navy">evet</span>' : /yaz/i.test(s.merisim || '') ? '<span class="etiket e-mut">hayır · haritada kapalı</span>' : '<span class="etiket e-mut">salt okunur</span>'}</td></tr>`).join('')}</tbody></table></div></div>
+    <tbody>${sl.map(s => `<tr data-k="${esc(s.kod)}"><td class="adr">${esc(s.adres)}</td><td>${esc(s.mtanim || s.aciklama)}</td><td>${esc(s.mkayit || '')}</td><td>${s.merisim ? `<span class="etiket ${/yaz/i.test(s.merisim) ? 'e-yaz' : 'e-oku'}">${esc(s.merisim)}</span>` : ''}</td><td class="kod"><a href="/admin/sinyaller#${encodeURIComponent(s.kod)}">${esc(s.kod)}</a></td><td class="num ham">—</td><td class="num gos">—</td><td>${s.yazma === 'evet' ? '<span class="etiket e-navy">evet</span>' : /yaz/i.test(s.merisim || '') ? '<span class="etiket e-mut">hayır · haritada kapalı</span>' : '<span class="etiket e-mut">salt okunur</span>'}</td></tr>`).join('')}</tbody></table></div></div>
   ${eksik.length ? `<div class="kart"><h2>PLC'den gelmeyen bilgiler <small>haritada karşılığı yok · PLC ekibinden istenecek</small></h2><ul class="eksik">${eksik.map(([ad, neden]) => `<li><b>${esc(ad)}</b><small>${esc(neden)}</small></li>`).join('')}</ul></div>` : ''}`;
   kurulu = u; dokunulan = new Set();
   // komut düğmeleri
@@ -182,7 +182,7 @@ function ciz() {
   });
   // alarmlar
   $('alOzet').textContent = al.length ? `${al.length} etkin` : 'etkin alarm yok';
-  $('alList').innerHTML = al.length ? al.map(a => `<div class="al"><span class="etiket o-${M.ONCELIK(a.oncelik)}">${esc(a.oncelik)}</span><span>${esc(a.mesaj)}<small>${esc(a.yapilacak || '')} · ${M.saat(a.geldi)}${a.onay ? '' : ' · onaysız'}</small></span></div>`).join('') + '<p class="ipucu"><a href="/alarmlar">Alarmlar sayfasında onayla ya da rafa kaldır</a></p>' : '<p class="yok">Bu ünitede etkin alarm yok.</p>';
+  $('alList').innerHTML = al.length ? al.map(a => `<div class="al"><span class="etiket o-${M.ONCELIK(a.oncelik)}">${esc(a.oncelik)}</span><span>${esc(a.mesaj)}<small>${esc(a.yapilacak || '')} · ${M.saat(a.geldi)}${a.onay ? '' : ' · onaysız'}</small></span></div>`).join('') + '<p class="ipucu"><a href="/admin/alarmlar">Alarmlar sayfasında onayla ya da rafa kaldır</a></p>' : '<p class="yok">Bu ünitede etkin alarm yok.</p>';
 }
 
 addEventListener('hashchange', () => { const u = decodeURIComponent(location.hash.slice(1)); if (u && u !== secili) { secili = u; kur(); } });
