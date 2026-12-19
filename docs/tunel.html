@@ -983,6 +983,7 @@ function render(){
 }
 
 function renderManual(){
+  if (LIVE) return liveManual();
   [['fan', s.fan, s.fanCmd, ['v-fan']], ['damper', s.f*100, s.fCmd*100, ['v-fdamp','v-rdamp']]].forEach(([k, act, cmd, boxes]) => {
     const M = MAN[k], r = $('mn-'+k+'-r'), n = $('mn-'+k+'-n');
     $('mn-'+k).classList.toggle('on', M.on);
@@ -1036,6 +1037,7 @@ $('clearSc').addEventListener('click', () => {
 $('alarmChip').addEventListener('click', () => $('alarmPanel').scrollIntoView({behavior:'smooth', block:'start'}));
 
 function setMan(k, on, v){
+  if (LIVE) return liveMan(k, on, v);
   const M = MAN[k];
   if (on && !M.on && v == null) v = k === 'fan' ? s.fan : s.f*100;   // bumpless: take over from the current position
   M.on = on;
@@ -1047,9 +1049,70 @@ function setMan(k, on, v){
   const root = $('mn-'+k);
   root.querySelector('.mode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMan(k, b.dataset.m === 'man'); });
   root.querySelector('.quick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMan(k, true, +b.dataset.v); });
-  $('mn-'+k+'-r').addEventListener('input', e => setMan(k, true, +e.target.value));
+  $('mn-'+k+'-r').addEventListener('input', e => { if (LIVE) { $('mn-'+k+'-n').value = e.target.value; return; } setMan(k, true, +e.target.value); });
+  $('mn-'+k+'-r').addEventListener('change', e => { if (LIVE) setMan(k, true, +e.target.value); });
   $('mn-'+k+'-n').addEventListener('change', e => { const v = parseFloat(e.target.value.replace(',', '.')); if (isFinite(v)) setMan(k, true, v); });
 });
+
+
+/* ---------- yönetim: simülasyondaki MANUEL MÜDAHALE kutusu PLC'ye yazar ---------- */
+const MAN_KOD = { fan:'OUT-F1-A', damper:'OUT-D-A' };
+function manKilit(){
+  const D = LIVE.durum || {}, rol = D.bulut ? D.ben && D.ben.rol : 'yonetici';
+  return !LIVE.bag ? 'PLC bağlantısı yok' : !(D.ayar && D.ayar.yazma) ? 'sahada yazma kapalı' : !['operator','yonetici'].includes(rol) ? 'operatör yetkisi gerekir' : '';
+}
+async function manYaz(k, kod, deger, soru){
+  LIVE.man = LIVE.man || { msg:{}, t:{} };
+  const kilit = manKilit(); if (kilit) { LIVE.man.msg[k] = `gönderilemedi: ${kilit}`; render(); return; }
+  if (!confirm(soru)) { LIVE.man.t[k] = 0; render(); return; }
+  LIVE.man.msg[k] = 'gönderiliyor…'; LIVE.man.t[k] = Date.now(); render();
+  try {
+    const r = await fetch('/api/yaz', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ kod, deger }) });
+    const j = await r.json().catch(() => ({}));
+    LIVE.man.msg[k] = r.ok ? (j.atlandi ? 'PLC zaten bu değerde' : `PLC’ye yazıldı (${deger}) · ${new Date().toLocaleTimeString('tr-TR',{hour12:false})}`) : `gönderilemedi: ${j.hata || 'HTTP ' + r.status}`;
+  } catch (e) { LIVE.man.msg[k] = `gönderilemedi: ${e.message}`; }
+  LIVE.man.t[k] = Date.now(); render();
+}
+function liveMan(k, on, v){
+  const n = LIVE.n, u = `R${n}`, var_ = x => LIVE.kodlar.has(`${u}-${x}`);
+  if (v == null) {   // Otomatik / Manuel: PLC'de tünelin tek manuel modu vardır
+    if (!var_('CMD-MOD-MANUEL')) return;
+    return manYaz(k, `${u}-CMD-MOD-MANUEL`, on ? 5 : 6, on ? `Tünel ${n} MANUEL moda alınsın mı? Fan ve damper sizin değerinizle çalışır.` : `Tünel ${n} manuel moddan çıkarılsın mı? (otomatiğe döner)`);
+  }
+  v = Math.max(0, Math.min(100, Math.round(v)));
+  if (k === 'fan' && v === 0 && var_('CMD-FAN')) return manYaz(k, `${u}-CMD-FAN`, 6, `Tünel ${n} fanı DURDURULSUN mu?`);
+  if (v < 1) v = 1;   // PLC listesi: yüzde 1–100
+  if (!var_(MAN_KOD[k])) return;
+  const d = LIVE.son && LIVE.son.d[`${u}-IN-MOD-MANUEL`], manuel = d && d[2] === 'iyi' && d[0] === 5;
+  manYaz(k, `${u}-${MAN_KOD[k]}`, v, `Tünel ${n} ${k === 'fan' ? 'fan hızı' : 'taze hava damperi'} %${v} yapılsın mı?${manuel ? '' : '\n\nPLC manuel modda görünmüyor; komut uygulanmayabilir.'}`);
+}
+function liveManual(){
+  const n = LIVE.n, u = `R${n}`, a = LIVE.son, var_ = x => LIVE.kodlar.has(`${u}-${x}`);
+  const dg = x => { const y = a && a.d[`${u}-${x}`]; return y && y[2] === 'iyi' ? y[0] : null; };
+  const adr = x => { const y = (((LIVE.durum || {}).harita || {}).sinyaller || []).find(z => z.kod === `${u}-${x}`); return y ? y.adres : ''; };
+  const manuel = dg('IN-MOD-MANUEL') === 5, kilit = manKilit(); LIVE.man = LIVE.man || { msg:{}, t:{} };
+  const hint = document.querySelector('#manualPanel .hint');
+  if (hint) hint.textContent = 'Verdiğiniz komut buluttan saha bilgisayarına gider, o da PLC’ye yazar. Her komut onay ister ve İşlem kaydına geçer. PLC’de tünelin tek manuel modu vardır: fan ve damper birlikte manuele geçer.';
+  // fan çalıştır / durdur: simülasyonda yok, PLC listesinde ayrı komut (40120)
+  const q = $('mn-fan').querySelector('.quick');
+  if (!q.querySelector('[data-c]') && var_('CMD-FAN')) {
+    q.insertAdjacentHTML('beforeend', '<button type="button" data-c="2" style="margin-left:8px">Çalıştır</button><button type="button" data-c="6">Durdur</button>');
+    q.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); manYaz('fan', `${u}-CMD-FAN`, +b.dataset.c, `Tünel ${n} fanı ${b.dataset.c === '2' ? 'ÇALIŞTIRILSIN' : 'DURDURULSUN'} mı?`); }));
+  }
+  ['fan','damper'].forEach(k => {
+    const root = $('mn-'+k), r = $('mn-'+k+'-r'), nn = $('mn-'+k+'-n'), has = var_(MAN_KOD[k]), hedef = dg(MAN_KOD[k]);
+    root.classList.toggle('on', manuel);
+    root.querySelectorAll('.mode button').forEach(b => { b.setAttribute('aria-pressed', String((b.dataset.m === 'man') === manuel)); b.disabled = !!kilit || !var_('CMD-MOD-MANUEL'); });
+    root.querySelectorAll('.quick button, input').forEach(b => b.disabled = !!kilit || !has);
+    if (k === 'damper') { const b0 = root.querySelector('.quick [data-v="0"]'); if (b0) { b0.disabled = true; b0.title = 'PLC en az %1 kabul eder'; } }
+    const mesgul = document.activeElement === r || document.activeElement === nn || Date.now() - (LIVE.man.t[k] || 0) < 6000;
+    if (!mesgul) { r.value = hedef ?? 0; nn.value = hedef == null ? '' : Math.round(hedef); nn.placeholder = '—'; }
+    const msg = LIVE.man.msg[k] && Date.now() - (LIVE.man.t[k] || 0) < 20000 ? ` · ${LIVE.man.msg[k]}` : '';
+    setT('mn-'+k+'-info', !has ? 'PLC adres listesinde bu komutun adresi yok' :
+      `${manuel ? 'Manuel' : dg('IN-MOD-MANUEL') == null ? 'Mod: PLC bildirmiyor' : 'Otomatik'} · PLC’deki hedef ${hedef == null ? '—' : '%' + fmt(hedef,0)} · adres ${adr(MAN_KOD[k])}` +
+      (k === 'fan' ? ' · gerçek hız ve güç PLC’den gelmiyor' : ' · damper konumu PLC’den gelmiyor') + (kilit ? ` · kilitli: ${kilit}` : '') + msg);
+  });
+}
 
 /* ---------- phone layout ---------- */
 const mqMobile = window.matchMedia('(max-width: 900px)');
@@ -1117,7 +1180,7 @@ $('soundBtn').addEventListener('click', e => {
    Sayfa saha bilgisayarından (edge/servis.js) ya da giriş yapılmış buluttan açıldıysa simülasyon durur; değerler
    PLC'den saniyede bir gelir. Etap ve hedefler PLC parametrelerinden (PAR-ETAP, PAR-T-KOMPOST…) ve çalışan reçete
    programından, alarmlar servisin alarm motorundan okunur. Tünel #t1–#t4 ile seçilir. */
-let LIVE = null;
+var LIVE = null;
 const ETAP_SAYFA = { 1:0, 2:1, 3:2, 4:4, 5:5, 0:6, 6:6 };   // PAR-ETAP → sayfadaki etap kartı (4: kondisyon; adım adı "iniş" ise soğuma)
 const ONC_SEV = { kritik:'crit', yuksek:'warn', orta:'warn', dusuk:'info' };
 function liveTunel(){ const m = /^#t([1-4])$/.exec(location.hash); return m ? +m[1] : (LIVE && LIVE.n) || 1; }
@@ -1163,7 +1226,6 @@ function liveApply(a){
   s.since = {}; s.alarms.forEach(x => s.since[x.k] = 0);
   render(); liveRender();
   if (window.MakomBar && !LIVE.simK) { LIVE.simK = true; MakomBar.simKilit('/tunel.html'); }
-  if (window.MakomBar) { MakomBar.komutKart($('manualPanel'), u, MakomBar.haritaKomut(LIVE.durum, u), LIVE.durum); MakomBar.komutGuncelle(a, u); }
 }
 const TUNEL_KOMUT = [
   { ad:'Fan A', tur:'bool', kod:'OUT-S1-A', geri:'IN-S1-A' }, { ad:'Fan A hızı', tur:'yuzde', kod:'OUT-F1-A', geri:'IN-F1-A-APP' },
@@ -1238,7 +1300,6 @@ function startLive(j){
   if (!/^#t[1-4]$/.test(location.hash)) { const m = [...LIVE.kodlar].map(k => /^R([1-4])-/.exec(k)).find(Boolean); if (m) LIVE.n = +m[1]; }
   Object.keys(SC).forEach(k => SC[k] = false); MAN.fan.on = MAN.damper.on = false;
   const dt = $('demoTag'); dt.textContent = LIVE.bulut ? 'CANLI · BULUT' : 'CANLI · PLC'; dt.style.background = '#1b7f4b'; dt.style.color = '#fff';
-  $('manualPanel').hidden = true;   // yerini aynı işi PLC'ye yazarak yapan ELLE KUMANDA kartı alır
   const h = document.querySelector('#alarmPanel h2'); if (h) h.textContent = 'ALARMLAR VE SENARYOLAR';
   const hint = document.querySelector('#alarmPanel .hint'); if (hint) hint.innerHTML = 'Arıza senaryoları yalnız simülasyonda denenir; gerçek tesiste arıza üretilmez. Alarmlar PLC değerlerinden servisin alarm kurallarıyla çıkar. Onay ve rafa kaldırma <a href="/admin/alarmlar">Alarmlar</a> sayfasında; parametre ve program <a href="/admin/ayarlar">Ayarlar</a> sayfasında.';
   document.querySelectorAll('.hint, .sub, span, small').forEach(x => { if (x.children.length === 0 && /simülasyonu başlatmak/.test(x.textContent)) x.textContent = '· etap PLC\'deki PAR-ETAP değerinden; program Ayarlar sayfasından'; });

@@ -342,6 +342,16 @@ svg:not(.running) #rotor{animation-play-state:paused}
   .hist{height:38px;gap:2px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* yönetim: elle kumanda kartı sayfanın kendi kart görünümünde */
+.mk-komut{background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:14px 16px;margin:0;font:500 14px var(--f-ui);color:var(--ink)}
+.mk-komut h2{font:800 22px var(--f-display);letter-spacing:.01em;color:var(--ink);margin:0 0 2px;text-transform:uppercase}
+.mk-komut .alt{font-size:14px;color:var(--ink-2)}
+.mk-komut .ek{background:var(--panel);border:1.5px solid var(--line-2);border-radius:6px}
+.mk-komut .ek b{font:700 15px var(--f-ui);text-transform:uppercase}
+.mk-komut button{font:600 14px var(--f-ui);border-radius:5px;border:1.5px solid var(--blue);background:var(--blue);min-height:34px;padding:6px 12px}
+.mk-komut button.ac{background:var(--card);color:var(--ink);border-color:var(--line)}
+.mk-komut input[type=number]{font:700 16px var(--f-display);border:1.5px solid var(--line);border-radius:5px;min-height:34px}
+.mk-komut input[type=range]{accent-color:var(--blue)}
 </style>
 
 <div class="wrap">

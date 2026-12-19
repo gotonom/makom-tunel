@@ -953,6 +953,12 @@ function renderMobile(){
 
 /* ---------- manual override (per room) ---------- */
 function renderManual(r){
+  if (LIVE) {   // yönetim: kutu aynı kalır; PLC listesinde odanın komut adresi olmadığı için kilitli
+    ['fan','damper'].forEach(k => { const root = $('mn-'+k); root.classList.remove('on'); root.querySelectorAll('button, input').forEach(b => b.disabled = true);
+      root.querySelectorAll('.mode button').forEach(b => b.setAttribute('aria-pressed', 'false')); $('mn-'+k+'-r').value = 0; $('mn-'+k+'-n').value = ''; $('mn-'+k+'-n').placeholder = '—';
+      setT('mn-'+k+'-info', 'PLC adres listesinde bu oda için komut adresi yok; adres eklenince buradan verilir'); });
+    return;
+  }
   [['fan', r.fan, r.fanCmd], ['damper', r.f*100, r.fCmd*100]].forEach(([k, act, cmd]) => {
     const M = r.man[k], rr = $('mn-'+k+'-r'), n = $('mn-'+k+'-n');
     $('mn-'+k).classList.toggle('on', !!M.on);
@@ -963,6 +969,7 @@ function renderManual(r){
   });
 }
 function setMan(k, on, v){
+  if (LIVE) return;
   const r = rooms[sel], M = r.man[k];
   if (on && !M.on && v == null) v = k === 'fan' ? r.fan : r.f*100;   // bumpless: take over from the current position
   M.on = on;
@@ -1087,7 +1094,7 @@ if (mqMobile.addEventListener) mqMobile.addEventListener('change', render); else
    Saha bilgisayarından ya da girişli buluttan açıldıysa simülasyon durur; 20 odanın değerleri PLC'den saniyede bir
    gelir. Etap ve hedefler PLC parametrelerinden (PAR-ETAP, PAR-HAVA-T, PAR-RH, PAR-CO2…) ve reçete programından,
    alarmlar servisin alarm motorundan okunur. İnlet/dönüş havası sıcaklığı haritada yoksa "—" görünür. */
-let LIVE = null;
+var LIVE = null;
 const ONC_SEV = { kritik:'crit', yuksek:'warn', orta:'warn', dusuk:'info' };
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 function etapSi(etap, p){
@@ -1133,7 +1140,7 @@ function liveRender(){
   const r = rooms[sel], L = r.live || {}, p = L.program;
   if (window.MakomBar && !LIVE.simK) { LIVE.simK = true; MakomBar.simKilit('/oda.html'); }
   if (window.MakomBar) { const u = `O${pad2(sel+1)}`, kodlar = new Set((((LIVE.durum || {}).harita || {}).sinyaller || []).map(x => x.kod));
-    MakomBar.komutKart($('manualPanel'), u, ODA_KOMUT.filter(k => kodlar.has(`${u}-${k.kod}`)), LIVE.durum); MakomBar.komutGuncelle(LIVE.son, u); }
+    const ok = ODA_KOMUT.filter(k => kodlar.has(`${u}-${k.kod}`)); if (ok.length) MakomBar.komutKart($('manualPanel'), u, ok, LIVE.durum); MakomBar.komutGuncelle(LIVE.son, u); }
   ['sr-room','sr-rh','sr-co2'].forEach(id => setT(id, 'PLC hedefi'));
   // haritada olmayan ölçümler simülasyondan gösterilmez
   setV('v-tout', null, '°C'); setV('v-hum', null, '%', 0); setV('v-ret', L.donus, '%', 0);
@@ -1184,7 +1191,6 @@ function startLive(j){
   Object.keys(SC).forEach(k => SC[k] = false);
   rooms.forEach(r => { r.man.fan.on = r.man.damper.on = false; HKEYS.forEach(k => r.hist[k] = []); });
   const dt = $('demoTag'); dt.textContent = LIVE.bulut ? 'CANLI · BULUT' : 'CANLI · PLC'; dt.style.background = '#1b7f4b'; dt.style.color = '#fff';
-  $('manualPanel').hidden = true;   // yerini aynı işi PLC'ye yazarak yapan ELLE KUMANDA kartı alır
   const h = document.querySelector('#alarmPanel h2'); if (h) h.textContent = 'ALARMLAR VE SENARYOLAR';
   const hint = document.querySelector('#alarmPanel .hint'); if (hint) hint.innerHTML = 'Arıza senaryoları yalnız simülasyonda denenir; gerçek tesiste arıza üretilmez. Alarmlar PLC değerlerinden servisin alarm kurallarıyla çıkar. Onay ve rafa kaldırma <a href="/admin/alarmlar">Alarmlar</a> sayfasında; parametre ve program <a href="/admin/ayarlar">Ayarlar</a> sayfasında.';
   const sh = document.querySelector('#stages') && document.querySelector('#stages').previousElementSibling; 
