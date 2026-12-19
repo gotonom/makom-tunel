@@ -737,11 +737,11 @@ const MODC = { otonom:'#34d399', manuel:'#fbbf24', yok:'#94a3b8' };
 function liveUnit(u){
   const S = LIVE.sin.filter(s => s.kod.startsWith(u + '-')), d = LIVE.d, iyi = k => { const x = d[`${u}-${k}`]; return x && x[2] === 'iyi' ? x[0] : null; };
   if (!S.length) return null;
-  const pr = S.filter(s => /^IN-T(K?\d)$/.test(s.kod.slice(u.length + 1)) && !/-IN-T[57]$/.test(s.kod) || /^B\d+-IN-T\d$/.test(s.kod)).map(s => iyi(s.kod.slice(u.length + 1)));
+  const pr = S.filter(s => /^IN-T[1-4]$/.test(s.kod.slice(u.length + 1))).map(s => iyi(s.kod.slice(u.length + 1)));
   const ok = pr.filter(x => x != null), T = ok.length ? ok.reduce((a, c) => a + c, 0)/ok.length : null;
   const mod = iyi('IN-MOD-OTONOM') === 5 ? 'otonom' : iyi('IN-MOD-MANUEL') === 5 ? 'manuel' : 'yok';
   const al = LIVE.alarmlar.filter(a => a.unite === u && !a.raf && a.durum === 'aktif');
-  return { T, n: ok.length, N: pr.length, mod, modAd: { otonom:'OTONOM', manuel:'MANUEL', yok:'MOD ?' }[mod], al, yaz: S.filter(s => s.yazma === 'evet').length, hava: iyi('IN-T5') };
+  return { T, n: ok.length, N: pr.length, mod, modAd: { otonom:'OTONOM', manuel:'MANUEL', yok:'MOD YOK' }[mod], modYazi: { otonom:'otonom mod', manuel:'manuel mod', yok:'mod PLC’den gelmiyor' }[mod], al, yaz: S.filter(s => s.yazma === 'evet').length, hava: iyi('IN-T5') };
 }
 function liveOpen(id){ const k = id[0], i = +id.slice(1), u = k === 'b' ? `B${i+1}` : k === 't' ? `R${i+1}` : null; if (u && LIVE.sin.some(s => s.kod.startsWith(u + '-'))) location.href = k === 'b' ? `/admin/bunker#b${i+1}` : `/admin/tunel#t${i+1}`; }
 function liveRender(){
@@ -768,12 +768,12 @@ function liveRender(){
   $('kpis').innerHTML =
     kart('ok', 'PLC’ye bağlı ünite', bagli.length, '/ 27', `${B.filter(Boolean).length}/3 bunker · ${R.filter(Boolean).length}/4 tünel · 0/20 oda`) +
     kart(bag ? 'ok' : 'crit', 'PLC bağlantısı', bag ? 'Bağlı' : 'Kopuk', '', `${esc(plc.host || '')}${plc.port ? ':' + plc.port : ''} · son veri ${LIVE.t ? new Date(LIVE.t).toLocaleTimeString('tr-TR',{hour12:false}) : '—'}`) +
-    kart(b1 && b1.al.length ? 'warn' : '', `Bunker ${bi+1}`, b1 ? fmt(b1.T) : '—', '°C', b1 ? `${b1.modAd.toLocaleLowerCase('tr')} mod · ${b1.n}/${b1.N} prob okunuyor` : 'PLC’ye bağlı değil') +
-    kart(r1 && r1.al.length ? 'warn' : '', `Tünel ${ri+1}`, r1 ? fmt(r1.T) : '—', '°C', r1 ? `${r1.modAd.toLocaleLowerCase('tr')} mod · ${r1.n}/${r1.N} prob${r1.hava != null ? ` · giriş havası ${fmt(r1.hava)} °C` : ''}` : 'PLC’ye bağlı değil') +
+    kart(b1 && b1.al.length ? 'warn' : '', `Bunker ${bi+1}`, b1 ? fmt(b1.T) : '—', '°C', b1 ? `${b1.modYazi} · ${b1.n}/${b1.N} prob okunuyor` : 'PLC’ye bağlı değil') +
+    kart(r1 && r1.al.length ? 'warn' : '', `Tünel ${ri+1}`, r1 ? fmt(r1.T) : '—', '°C', r1 ? `${r1.modYazi} · ${r1.n}/${r1.N} prob${r1.hava != null ? ` · giriş havası ${fmt(r1.hava)} °C` : ''}` : 'PLC’ye bağlı değil') +
     kart(krit ? 'crit' : al.length ? 'warn' : 'ok', 'Açık alarm', al.length, krit ? `${krit} kritik` : '', al.length ? esc(al[0].mesaj) : 'tesis normal') +
     kart(yazma && yetki ? 'ok' : 'warn', 'Elle kumanda', yazma && yetki ? 'Açık' : 'Kilitli', '', !yazma ? 'Sahada yazma kapalı' : !yetki ? 'Hesabınız yalnız izleyebilir' : 'Bunker ve tünel sayfasından komut verilir');
   setT('bellN', String(al.length)); $('bellBtn').className = 'ibtn bell' + (krit ? ' on' : al.length ? ' warn' : '');
-  $('summary').innerHTML = `<b>${bagli.length}</b> ünite PLC’ye bağlı${b1 ? ` · Bunker ${bi+1} <b>${fmt(b1.T)} °C</b>, ${b1.modAd.toLocaleLowerCase('tr')}` : ''}${r1 ? ` · Tünel ${ri+1} <b>${fmt(r1.T)} °C</b>, ${r1.modAd.toLocaleLowerCase('tr')}` : ''} · ${al.length ? `<b style="color:var(--${krit ? 'crit' : 'warn'})">${al.length} açık alarm</b>` : 'alarm yok'}`;
+  $('summary').innerHTML = `<b>${bagli.length}</b> ünite PLC’ye bağlı${b1 ? ` · Bunker ${bi+1} <b>${fmt(b1.T)} °C</b>, ${b1.modYazi}` : ''}${r1 ? ` · Tünel ${ri+1} <b>${fmt(r1.T)} °C</b>, ${r1.modYazi}` : ''} · ${al.length ? `<b style="color:var(--${krit ? 'crit' : 'warn'})">${al.length} açık alarm</b>` : 'alarm yok'}`;
   setHTML($('alarms'), al.length ? al.slice(0, 8).map(a => `<li class="al ${a.oncelik === 'kritik' ? 'crit' : 'warn'}"><i class="sev">${a.oncelik === 'kritik' ? 'KRİTİK' : 'UYARI'}</i><b>${esc(a.unite || '')} · ${esc(a.mesaj)}</b><span style="grid-row:span 2;font-size:12px;color:var(--muted)">${a.onay ? 'onaylandı' : 'onaysız'}</span><span>${esc(a.yapilacak || '')} · ${new Date(a.geldi).toLocaleTimeString('tr-TR',{hour12:false})}</span></li>`).join('') + '<li class="empty"><a href="/admin/alarmlar">Alarmlar sayfasında onayla →</a></li>'
     : `<li class="empty">${bag ? 'Tesiste açık alarm yok.' : 'PLC bağlantısı yok, alarm okunamıyor.'}</li>`, true);
   setT('alSub', `${al.length} aktif · PLC’den`);
