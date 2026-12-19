@@ -1228,6 +1228,8 @@ function startLive(j){
   const mb = document.createElement('script'); mb.src = '/canli-bar.js'; mb.onload = () => window.MakomBar && MakomBar.kur(j); document.head.appendChild(mb);
   LIVE = { n: liveTunel(), son: null, bag: false, alarmlar: (j.alarmlar && j.alarmlar.aktif) || [], programlar: j.programlar || {}, bulut: j.bulut === true, durum: j };
   LIVE.kodlar = new Set(((j.harita && j.harita.sinyaller) || []).map(s => s.kod)); LIVE.sade = ![...LIVE.kodlar].some(k => /^R\d+-PAR-/.test(k));
+  // adres çubuğunda tünel seçilmediyse PLC haritasındaki ilk tünel açılır (sahada bağlı olan Tünel 2 olabilir)
+  if (!/^#t[1-4]$/.test(location.hash)) { const m = [...LIVE.kodlar].map(k => /^R([1-4])-/.exec(k)).find(Boolean); if (m) LIVE.n = +m[1]; }
   Object.keys(SC).forEach(k => SC[k] = false); MAN.fan.on = MAN.damper.on = false;
   const dt = $('demoTag'); dt.textContent = LIVE.bulut ? 'CANLI · BULUT' : 'CANLI · PLC'; dt.style.background = '#1b7f4b'; dt.style.color = '#fff';
   document.querySelector('.card.demo').hidden = true; $('manualPanel').hidden = true; $('scList').hidden = true; $('clearSc').hidden = true;

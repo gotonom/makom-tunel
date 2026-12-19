@@ -762,18 +762,18 @@ function liveRender(){
   });
   if (!LIVE.odalar){ LIVE.odalar = 1; for (let i=0;i<20;i++){ const g = document.querySelector(`[data-u="r${i}"]`); g.style.opacity = '.45'; g.style.cursor = 'default'; $('fr'+i).setAttribute('fill', '#334155'); $('frp'+i).setAttribute('width', 0); setT('frs'+i, '—'); setT('frt'+i, ''); setT('frc'+i, 'PLC’de'); setT('frd'+i, 'yok'); } }
   const bagli = [...B, ...R].filter(Boolean), al = LIVE.alarmlar.filter(a => !a.raf && a.durum === 'aktif'), krit = al.filter(a => a.oncelik === 'kritik').length;
-  const b1 = B[0], r1 = R[0], plc = (LIVE.durum.ayar && (LIVE.durum.ayar.plc || (LIVE.durum.ayar.plcler || [])[0])) || {}, yazma = !!(LIVE.durum.ayar && LIVE.durum.ayar.yazma);
+  const bi = Math.max(0, B.findIndex(Boolean)), ri = Math.max(0, R.findIndex(Boolean)), b1 = B[bi], r1 = R[ri], plc = (LIVE.durum.ayar && (LIVE.durum.ayar.plc || (LIVE.durum.ayar.plcler || [])[0])) || {}, yazma = !!(LIVE.durum.ayar && LIVE.durum.ayar.yazma);
   const rol = LIVE.durum.bulut ? (LIVE.durum.ben || {}).rol : 'yonetici', yetki = ['operator','yonetici'].includes(rol);
   const kart = (cls, l, v, small, s) => `<div class="card kpi ${cls}"><span class="l">${l}</span><span class="v num">${v}<small>${small}</small></span><span class="s">${s}</span></div>`;
   $('kpis').innerHTML =
     kart('ok', 'PLC’ye bağlı ünite', bagli.length, '/ 27', `${B.filter(Boolean).length}/3 bunker · ${R.filter(Boolean).length}/4 tünel · 0/20 oda`) +
     kart(bag ? 'ok' : 'crit', 'PLC bağlantısı', bag ? 'Bağlı' : 'Kopuk', '', `${esc(plc.host || '')}${plc.port ? ':' + plc.port : ''} · son veri ${LIVE.t ? new Date(LIVE.t).toLocaleTimeString('tr-TR',{hour12:false}) : '—'}`) +
-    kart(b1 && b1.al.length ? 'warn' : '', 'Bunker 1', b1 ? fmt(b1.T) : '—', '°C', b1 ? `${b1.modAd.toLocaleLowerCase('tr')} mod · ${b1.n}/${b1.N} prob okunuyor` : 'PLC’ye bağlı değil') +
-    kart(r1 && r1.al.length ? 'warn' : '', 'Tünel 1', r1 ? fmt(r1.T) : '—', '°C', r1 ? `${r1.modAd.toLocaleLowerCase('tr')} mod · ${r1.n}/${r1.N} prob${r1.hava != null ? ` · giriş havası ${fmt(r1.hava)} °C` : ''}` : 'PLC’ye bağlı değil') +
+    kart(b1 && b1.al.length ? 'warn' : '', `Bunker ${bi+1}`, b1 ? fmt(b1.T) : '—', '°C', b1 ? `${b1.modAd.toLocaleLowerCase('tr')} mod · ${b1.n}/${b1.N} prob okunuyor` : 'PLC’ye bağlı değil') +
+    kart(r1 && r1.al.length ? 'warn' : '', `Tünel ${ri+1}`, r1 ? fmt(r1.T) : '—', '°C', r1 ? `${r1.modAd.toLocaleLowerCase('tr')} mod · ${r1.n}/${r1.N} prob${r1.hava != null ? ` · giriş havası ${fmt(r1.hava)} °C` : ''}` : 'PLC’ye bağlı değil') +
     kart(krit ? 'crit' : al.length ? 'warn' : 'ok', 'Açık alarm', al.length, krit ? `${krit} kritik` : '', al.length ? esc(al[0].mesaj) : 'tesis normal') +
     kart(yazma && yetki ? 'ok' : 'warn', 'Elle kumanda', yazma && yetki ? 'Açık' : 'Kilitli', '', !yazma ? 'Sahada yazma kapalı' : !yetki ? 'Hesabınız yalnız izleyebilir' : 'Bunker ve tünel sayfasından komut verilir');
   setT('bellN', String(al.length)); $('bellBtn').className = 'ibtn bell' + (krit ? ' on' : al.length ? ' warn' : '');
-  $('summary').innerHTML = `<b>${bagli.length}</b> ünite PLC’ye bağlı${b1 ? ` · Bunker 1 <b>${fmt(b1.T)} °C</b>, ${b1.modAd.toLocaleLowerCase('tr')}` : ''}${r1 ? ` · Tünel 1 <b>${fmt(r1.T)} °C</b>, ${r1.modAd.toLocaleLowerCase('tr')}` : ''} · ${al.length ? `<b style="color:var(--${krit ? 'crit' : 'warn'})">${al.length} açık alarm</b>` : 'alarm yok'}`;
+  $('summary').innerHTML = `<b>${bagli.length}</b> ünite PLC’ye bağlı${b1 ? ` · Bunker ${bi+1} <b>${fmt(b1.T)} °C</b>, ${b1.modAd.toLocaleLowerCase('tr')}` : ''}${r1 ? ` · Tünel ${ri+1} <b>${fmt(r1.T)} °C</b>, ${r1.modAd.toLocaleLowerCase('tr')}` : ''} · ${al.length ? `<b style="color:var(--${krit ? 'crit' : 'warn'})">${al.length} açık alarm</b>` : 'alarm yok'}`;
   setHTML($('alarms'), al.length ? al.slice(0, 8).map(a => `<li class="al ${a.oncelik === 'kritik' ? 'crit' : 'warn'}"><i class="sev">${a.oncelik === 'kritik' ? 'KRİTİK' : 'UYARI'}</i><b>${esc(a.unite || '')} · ${esc(a.mesaj)}</b><span style="grid-row:span 2;font-size:12px;color:var(--muted)">${a.onay ? 'onaylandı' : 'onaysız'}</span><span>${esc(a.yapilacak || '')} · ${new Date(a.geldi).toLocaleTimeString('tr-TR',{hour12:false})}</span></li>`).join('') + '<li class="empty"><a href="/admin/alarmlar">Alarmlar sayfasında onayla →</a></li>'
     : `<li class="empty">${bag ? 'Tesiste açık alarm yok.' : 'PLC bağlantısı yok, alarm okunamıyor.'}</li>`, true);
   setT('alSub', `${al.length} aktif · PLC’den`);
